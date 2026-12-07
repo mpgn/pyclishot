@@ -6,7 +6,7 @@ from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, CYAN, DIM, GREEN, PURPLE, WHITE
+from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, Style, Theme
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -33,6 +33,16 @@ LAYER = re.compile(
 PULL_OR_PUSH = re.compile(r"Pulling from |The push refers to ")  # the line that starts one
 URL = re.compile(r"https?://\S+")
 HANDLE = re.compile(r"(?<!\w)@\w+")  # not the @ of an e-mail address or of user@host
+# what a command is made of, as far as a shell colors it while it is typed
+TYPED = re.compile(
+    r"""(?P<space>\s+)|(?P<quoted>'[^']*'?|"(?:[^"\\]|\\.)*"?)"""
+    r"""|(?P<to>\d*(?:>>|>\||>|<<?)(?:&\d+)?|&>>?)"""  # after it comes the name of a file
+    r"""|(?P<next>\|\||&&|\|&?|;|&)"""  # after it comes another command
+    r"""|(?P<word>[^\s'"|;&<>]+)"""
+)
+VARIABLE = re.compile(r"[A-Za-z_]\w*=")  # NAME=value before a command
+NUMERIC = re.compile(r"-?\d+(?:\.\d+)?")
+BEFORE_A_COMMAND = ("sudo", "doas", "pkexec", "command", "builtin", "exec", "noglob", "nocorrect")  # the name of the program comes after it
 
 Cell = tuple[str, str | None, bool]  # character, color (None: default foreground), bold; no character: the second half of a wide one
 BLANK: Cell = (" ", None, False)
@@ -509,21 +519,69 @@ def output_lines(raw: str, cols: int, widest: int | None = None) -> list[Line]:
     return lines
 
 
-def prompt_line(command: str, highlights: Sequence[str] = ()) -> Line:
-    """A green prompt followed by the command in bold white, with each of the texts to highlight in cyan."""
-    parts: Line = [(command, WHITE, True)]
+def typed(command: str) -> list[tuple[str, str | None]]:
+    """The parts of a command, each with what it is for a shell that colors a command while it is typed (None: a text like any other).
+
+    A shell knows more than this: which programs exist, which words are files. Here the first word of each command is
+    taken for the name of a program, as it is in a command that works.
+    """
+    parts: list[tuple[str, str | None]] = []
+    name = True  # the next word is the name of a program
+    glued = False  # the part before this one was a word or a text in quotes: this one goes on with the same word
+    for match in TYPED.finditer(command):
+        text, kind = match.group(), None
+        if match.lastgroup == "quoted":
+            kind, name = QUOTED, name and glued  # FOO="a b" does not take the place of the name
+        elif match.lastgroup == "next":
+            kind, name = JOINT, True
+        elif match.lastgroup == "to":
+            kind = JOINT
+        elif match.lastgroup == "word" and not glued:
+            if NUMERIC.fullmatch(text):
+                kind, name = NUMBER, False
+            elif text.startswith("-") and text != "-":
+                kind = OPTION  # after sudo, the options are the ones of sudo: the name still comes
+            elif name and not VARIABLE.match(text):
+                kind, name = NAME, text in BEFORE_A_COMMAND
+        glued = match.lastgroup in ("quoted", "word")
+        parts.append((text, kind))
+    return parts
+
+
+def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DARK.style) -> Line:
+    """The last line of the prompt of `style`, then the command as that terminal shows it, with each of the texts to highlight in cyan."""
+    pieces = [(command, False)]  # the command cut where a highlight starts and where it ends
     for highlight in filter(None, highlights):
-        parts = [(x, CYAN if x == highlight else c, b) for t, c, b in parts for x in re.split(f"({re.escape(highlight)})", t) if x]
-    return [("❯ ", GREEN, True), *parts]
+        pieces = [(x, hit or x == highlight) for text, hit in pieces for x in re.split(f"({re.escape(highlight)})", text) if x]
+    marked = [hit for text, hit in pieces for _ in text]
+    colors = dict(style.typed)
+    parts: Line = []
+    at = 0
+    for text, kind in typed(command):
+        written = colors.get(kind)
+        if written is None and kind == NUMBER and text.startswith("-"):
+            written = colors.get(OPTION)  # for a shell that has no color for numbers, -8 is an option
+        color, bold = written or style.plain
+        for char in text:
+            look = (CYAN if marked[at] else color, bold)
+            if parts and parts[-1][1:] == look:
+                parts[-1] = (parts[-1][0] + char, *look)
+            else:
+                parts.append((char, *look))
+            at += 1
+    return [*style.prompt[-1], *parts]
 
 
-def prompt_lines(command: str, highlights: Sequence[str] = (), cols: int = 120) -> list[Line]:
-    """The prompt line as a terminal `cols` columns wide shows it: a long command goes on at the start of the next line."""
-    screen = Screen(cols)
-    for text, color, bold in prompt_line(command, highlights):
-        screen.color, screen.bold = color, bold
-        screen.write(text)
-    return screen.shown()
+def prompt_lines(command: str, highlights: Sequence[str] = (), cols: int = 120, style: Style = DARK.style) -> list[Line]:
+    """The lines of the prompt of `style` as a terminal `cols` columns wide shows them: a long command goes on at the start of the next line."""
+    lines: list[Line] = []
+    for line in (*style.prompt[:-1], prompt_line(command, highlights, style)):
+        screen = Screen(cols)
+        for text, color, bold in line:
+            screen.color, screen.bold = color, bold
+            screen.write(text)
+        lines += screen.shown()
+    return lines
 
 
 def is_cut_mark(line: Line) -> bool:
@@ -554,17 +612,19 @@ def window(
     head: int | None = None,
     tail: int | None = None,
     widest: int | None = None,
+    theme: Theme = DARK,
 ) -> list[Line]:
     """All the lines of the window: for each (command, raw output) block the prompt with the command, then the output.
 
     With `head` or `tail`, only that many lines of the start or of the end of each output are shown. The terminal is `cols`
     columns wide, and a longer line goes on at the start of the next one. With `widest`, such a line is kept whole instead,
-    up to that many columns: this goes for a command, and for the output that has the line.
+    up to that many columns: this goes for a command, and for the output that has the line. The prompt is the one of the
+    terminal that `theme` looks like, and a command has the colors that this terminal gives it while it is typed.
     """
     lines: list[Line] = []
     for command, raw in blocks:
         if lines:
             lines.append([])
-        lines += prompt_lines(command, highlights, max(cols, widest or 0))
+        lines += prompt_lines(command, highlights, max(cols, widest or 0), theme.style)
         lines += ends_only(output_lines(raw, cols, widest), head, tail)
     return lines

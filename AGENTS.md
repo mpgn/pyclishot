@@ -12,7 +12,7 @@ Read this before you change the code or open a pull request. It says how the pro
 | `run.py` | Runs a command in a pseudo-terminal (a pipe on Windows) and records its output. |
 | `terminal.py` | Replays the recorded bytes on an emulated screen and gives the colored lines. |
 | `svg.py` | Draws the window as an SVG document. |
-| `theme.py` | Colors and geometry: the `DARK` and `LIGHT` themes. |
+| `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one. |
 | `glyphs.py` | How many columns a character takes, and whether the bundled font draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled DejaVu Sans Mono fonts. |
 

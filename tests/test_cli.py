@@ -14,7 +14,7 @@ from PIL import Image, ImageChops, ImageStat
 
 from pyclishot import __version__, cli
 from pyclishot.cli import main
-from pyclishot.theme import BUTTONS, CYAN, DARK, DIM, LIGHT, MUTED, WHITE
+from pyclishot.theme import BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, LIGHT, MUTED, THEMES, WHITE, YELLOW
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 GIT_OUTPUT = f"@{EXAMPLES / 'git/git.ansi'}"
@@ -53,6 +53,9 @@ def shown(svg_path):
         ("git/git-no-background", ["--no-background", *GIT]),
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("git/git-no-topbar", ["--no-topbar", *GIT]),
+        ("git/git-kali", ["--theme", "kali", *GIT]),
+        ("git/git-powershell", ["--theme", "powershell", *GIT]),
+        ("git/git-bash", ["--theme", "bash", *GIT]),
         ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
@@ -177,6 +180,100 @@ def test_no_topbar_and_no_background_draw_the_lines_in_a_frame_alone(tmp_path):
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert all(close_to(rgba.getpixel((x, 36)), DARK.window, 4) and rgba.getpixel((x, 36))[3] == 255 for x in range(30, 1440, 4))  # no dot in the corner
     assert shown(out.with_suffix(".svg"))[0] == "❯ git log --oneline --graph -8"
+
+
+COMMAND = "git log --oneline --graph -8"
+OTHER_TERMINALS = [  # the name of a theme, what its window shows first (the title, then the prompt with the command), and colors of this prompt
+    ("kali", ["kali@kali: ~", "┌──(kali  kali)-[~]", f"└─$ {COMMAND}"], {"kali  kali": BLUE, "git": GREEN, "--oneline": GREEN}),
+    ("powershell", ["Windows PowerShell", f"PS C:\\> {COMMAND}"], {"git": YELLOW, "--oneline": DIM, "-8": WHITE}),
+    ("bash", ["user@ubuntu: ~", f"user@ubuntu:~$ {COMMAND}"], {"user@ubuntu": GREEN, "~": BLUE}),
+]
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+@pytest.mark.parametrize(("name", "first", "colors"), OTHER_TERMINALS, ids=[name for name, _, _ in OTHER_TERMINALS])
+def test_theme_draws_the_title_bar_the_prompt_and_the_colors_of_another_terminal(tmp_path, name, first, colors, light):
+    theme = THEMES[name][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", name, *light, *GIT])
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    assert shown(out.with_suffix(".svg"))[: len(first)] == first
+    assert all(re.search(rf'<tspan fill="{theme.shade(color)}"[^>]*>{re.escape(text)}</tspan>', svg) for text, color in colors.items())
+    with Image.open(out) as png:
+        assert png.size == (1644, 808 + 44 * (len(first) - 2))  # at the default scale; a prompt on two lines makes the window one line taller
+        rgb = png.convert("RGB")
+    assert close_to(rgb.getpixel((2, 2)), theme.canvas[0])
+    assert close_to(rgb.getpixel((1400, rgb.height - 140)), theme.window, 4)
+    # the title bar has its own color, and no dot at its left end
+    assert close_to(rgb.getpixel((132, 122)), theme.title_bar, 4) and close_to(rgb.getpixel((92 + 44, 122)), theme.title_bar, 4)
+    # its three buttons are at the right end: close is 30 before the edge of the window, which is at 1556
+    gap = 2 * theme.style.spacing
+    if theme.style.buttons == "round":  # in each button, above its sign
+        assert [close_to(rgb.getpixel((1512 - i * gap, 110)), color, 4) for i, color in enumerate(reversed(theme.buttons))] == [True] * 3
+    else:  # the middle of the cross, the left side of the square, the middle of the dash
+        assert all(close_to(rgb.getpixel(place), theme.shade(MUTED), 30) for place in ((1506, 122), (1496 - gap, 122), (1506 - 2 * gap, 122)))
+        assert close_to(rgb.getpixel((1506 - gap, 122)), theme.title_bar, 4)  # inside the square
+    # the glyphs of the prompt are drawn with the colors of the theme
+    prompt = [rgb.getpixel((x, y)) for x in range(148, 800) for y in range(204, 204 + 44 * (len(first) - 1))]  # the command ends before 800
+    assert all(any(close_to(pixel, theme.shade(color), 30) for pixel in prompt) for color in colors.values())
+
+
+def test_the_theme_by_default_is_mac_and_a_name_is_read_whatever_its_case(tmp_path):
+    main(["-o", str(tmp_path / "default.svg"), *GIT])
+    main(["-o", str(tmp_path / "mac.svg"), "--theme", "mac", *GIT])
+    main(["-o", str(tmp_path / "kali.svg"), "--theme", "kali", *GIT])
+    main(["-o", str(tmp_path / "capital.svg"), "--theme", "Kali", *GIT])  # a name is read whatever its case
+    default, mac, kali, capital = ((tmp_path / f"{name}.svg").read_bytes() for name in ("default", "mac", "kali", "capital"))
+    assert default == mac != kali == capital
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+@pytest.mark.parametrize("name", ["kali", "powershell", "bash"])
+def test_in_another_terminal_the_handle_is_written_before_the_buttons_and_a_title_replaces_the_one_of_the_terminal(tmp_path, name, light):
+    theme = THEMES[name][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", name, "--social", "@mpgn_x64", "-t", "git - log", *light, *GIT])
+    assert shown(out.with_suffix(".svg"))[:2] == ["git - log", "@mpgn_x64"]
+    assert f'git - <tspan fill="{theme.shade(CYAN)}">log</tspan>' in out.with_suffix(".svg").read_text(encoding="utf-8")
+    with Image.open(out) as png:
+        assert png.width == 1644  # at the default scale: the window is no wider for the handle
+        rgb = png.convert("RGB")
+    # the handle: 9 characters that end 32 before the first button (30 before a round one), which starts 60 and two gaps before the edge of the window
+    end = 1556 - 60 - 4 * theme.style.spacing - 32
+    handle = [rgb.getpixel((x, y)) for x in range(end - 136, end, 2) for y in range(106, 142)]
+    between = [rgb.getpixel((x, y)) for x in range(end + 2, end + 28, 2) for y in range(106, 142)]
+    assert any(close_to(pixel, theme.shade(MUTED), 24) for pixel in handle)
+    assert all(close_to(pixel, theme.title_bar, 4) for pixel in between)
+
+
+@pytest.mark.parametrize("name", ["kali", "powershell", "bash"])
+def test_no_topbar_leaves_out_the_buttons_of_another_terminal_and_keeps_its_prompt(tmp_path, name):
+    theme = THEMES[name][0]
+    out, plain = tmp_path / "shot.png", tmp_path / "plain.png"
+    main(["-o", str(out), "--theme", name, "--no-topbar", *GIT])
+    main(["-o", str(plain), "--theme", name, *GIT])
+    assert shown(out.with_suffix(".svg")) == shown(plain.with_suffix(".svg"))[1:]  # the lines with their prompt, and no title above them
+    with Image.open(out) as png, Image.open(plain) as other:
+        assert png.size == (other.width, other.height - 76)
+        bare = png.convert("RGB")
+    assert all(close_to(bare.getpixel((x, y)), theme.window, 4) for x in range(100, 1544, 4) for y in (100, 122))  # no button, no title
+
+
+@pytest.mark.parametrize("name", ["kali", "powershell", "bash"])
+def test_another_terminal_is_drawn_alone_with_no_background(tmp_path, name):
+    theme = THEMES[name][0]
+    out, plain = tmp_path / "shot.png", tmp_path / "plain.png"
+    main(["-o", str(out), "--theme", name, "--no-background", *GIT])
+    main(["-o", str(plain), "--theme", name, *GIT])
+    with Image.open(out) as png, Image.open(plain) as other:
+        assert png.size == (other.width - 2 * 88 + 2, other.height - 2 * 88 + 2)
+        rgba, whole = png.convert("RGBA"), other.convert("RGBA")
+    assert rgba.getpixel((0, 0))[3] == 0 and close_to(rgba.getpixel((rgba.width // 2, 0))[:3], theme.border)
+    # the window is the same one, buttons included: it is 87 pixels nearer to the corner of the picture
+    inside = (30, 30, rgba.width - 30, rgba.height - 30)  # without its round corners, which have no canvas behind them here
+    moved = tuple(place + 87 for place in inside)
+    assert max(high for _, high in ImageChops.difference(rgba.crop(inside), whole.crop(moved)).getextrema()) <= 8
+    assert len(rgba.crop((rgba.width - 200, 30, rgba.width - 30, 68)).getcolors(1 << 20)) > 4  # with the buttons at the right end of its title bar
 
 
 def test_by_default_a_long_line_widens_the_window_and_cols_fixes_the_width(tmp_path):
@@ -496,6 +593,7 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
         (["-o", "taken.svg", LEAVE_A_TRACE], "pyclishot: error: cannot write taken.svg: it is a directory", ""),
         (["-o", "photo.png", LEAVE_A_TRACE], "pyclishot: error: cannot write photo.png: it is a directory", ""),
         (["-o", "x.png", "--scale", "nan", LEAVE_A_TRACE], 2, "expected a positive number, got 'nan'"),
+        (["-o", "x.png", "--theme", "gnome", LEAVE_A_TRACE], 2, "argument --theme: invalid choice: 'gnome'"),
         (["-o", "x.png", "--scale", "1e308", LEAVE_A_TRACE], 2, "expected 100 at most, got '1e308'"),
         (["-o", "x.png", "@saved.txt"], 2, "@saved.txt must come right after the command whose output it holds"),
         (["-o", "x.png", LEAVE_A_TRACE, "@saved.txt", "@more.txt"], 2, "@more.txt must come right after the command whose output it holds"),

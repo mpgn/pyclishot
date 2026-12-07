@@ -16,7 +16,7 @@ from .render import png_size, svg_to_png
 from .run import handled, run, show
 from .svg import build_svg
 from .terminal import window
-from .theme import DARK, LIGHT
+from .theme import THEMES
 
 MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time grow with the pixel count
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
@@ -25,7 +25,7 @@ WIDEST = 210  # without --cols, a line longer than the terminal widens the windo
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -67,7 +67,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="read the commands from FILE, one per line and with no quotes around them, as if each line were given here: "
         "a line may be @FILE, blank lines and lines that start with # are skipped (repeatable)",
     )
-    p.add_argument("-t", "--title", help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command)')
+    p.add_argument(
+        "-t",
+        "--title",
+        help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command, or the title that the terminal of --theme has)',
+    )
     p.add_argument(
         "-H",
         "--highlight",
@@ -86,6 +90,15 @@ def build_parser() -> argparse.ArgumentParser:
         f"(default: the commands see {COLS} columns, and a longer line widens the window instead, up to {WIDEST} columns)",
     )
     p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
+    p.add_argument(
+        "--theme",
+        type=str.lower,  # Kali and PowerShell are names too
+        choices=list(THEMES),
+        default="mac",
+        metavar="NAME",
+        help=f"the terminal that the window looks like: {', '.join(THEMES)} (default: mac). "
+        "Each has its title bar, its prompt before a command and its colors; the commands still run in your own shell",
+    )
     p.add_argument("--light", action="store_true", help="draw a light window: dark text on white")
     p.add_argument(
         "--no-background",
@@ -271,14 +284,11 @@ def draw(argv: Sequence[str] | None) -> None:
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
     shown = [(command, record(command, cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)]
 
-    lines = window(shown, args.highlight, cols, args.head, args.tail, widest)
-    theme = LIGHT if args.light else DARK
-    if args.title is None:  # the first command, on one line and cut to the width of the window
-        svg, width, height = build_svg(
-            lines, " ".join(blocks[0][0].split()), fit=True, theme=theme, background=args.background, social=args.social, title_bar=args.topbar
-        )
-    else:
-        svg, width, height = build_svg(lines, args.title, theme=theme, background=args.background, social=args.social)
+    theme = THEMES[args.theme][args.light]
+    lines = window(shown, args.highlight, cols, args.head, args.tail, widest, theme)
+    # by default the title of the terminal that the theme looks like, or the first command on one line: it is cut to the width of the window
+    title = (theme.style.title or " ".join(blocks[0][0].split())) if args.title is None else args.title
+    svg, width, height = build_svg(lines, title, fit=args.title is None, theme=theme, background=args.background, social=args.social, title_bar=args.topbar)
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:

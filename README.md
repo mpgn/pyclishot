@@ -22,8 +22,8 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 1,400 lines of Python, in a wheel under 500 kB.
-- **Tested.** More than 350 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 1,800 lines of Python, in a wheel under 500 kB.
+- **Tested.** More than 450 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
 ## Install
@@ -148,6 +148,37 @@ pyclishot -o git-light.png --light "git log --oneline --graph -8"
 
 Programs choose their colors for a dark screen. In a light window, a color that is too pale to be read on white is drawn darker, with the same hue.
 
+### The window of another terminal
+
+By default, `pyclishot` draws the window of the pictures above, with the three dots of a Mac. `--theme` draws the window of another terminal, with its title bar, its prompt and its colors:
+
+```bash
+pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
+pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8"
+pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-kali.png"
+       width="70%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-powershell.png"
+       width="70%" alt="The same output drawn by pyclishot in a black PowerShell window, after the PS prompt">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-bash.png"
+       width="70%" alt="The same output drawn by pyclishot in the aubergine window of the Ubuntu terminal, after the prompt of bash">
+</p>
+
+| Theme | The window that it draws |
+| --- | --- |
+| `mac` | The default: three colored dots, the first command as the title, and a green `❯` before each command. |
+| `kali` | The terminal of Kali Linux. The prompt takes two lines, `┌──(kali㉿kali)-[~]` then `└─$`, and the command has the colors that zsh gives it there: the names of the programs and the options in green, a text in quotes in yellow. |
+| `powershell` | PowerShell in Windows Terminal, on black. The prompt is `PS C:\>`, the names of the programs are yellow and the options gray. |
+| `bash` | bash in the terminal of Ubuntu: its aubergine window, and the prompt `user@ubuntu:~$` in green and blue. |
+
+- A theme is a look, and nothing more. The command still runs in your own shell, on your machine: `--theme powershell` does not run PowerShell.
+- The prompt is the one of a new install: the names `kali` and `user`, the folder `~`. Nothing in it comes from your machine.
+- The title is the one that the terminal gives its window, `kali@kali: ~` for example. `-t` writes another one.
+- The other options do what they do in the default window. `--light` draws the light window of the theme, and `--social` writes your handle before the buttons.
+
 ### Your handle in the title bar
 
 To sign a picture that you post, `--social` writes your handle at the right end of the title bar:
@@ -180,15 +211,16 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
 | --- | --- |
 | `-o FILE`, `--out FILE` | The PNG to write. An SVG with the same name is written next to it. If `FILE` ends in `.svg`, only the SVG is written. |
 | `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. Repeat the option to read several files. |
-| `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. |
+| `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. With `--theme`, it is the title that the terminal gives its window. |
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
-| `--light` | Draw a light window: dark text on white. |
-| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
-| `--no-topbar` | Draw the window with no title bar: no dots and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
+| `--theme NAME` | Draw the window of another terminal: `kali`, `powershell` or `bash`, in place of `mac`, the default. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
+| `--light` | Draw a light window: dark text on white. Each theme has one. |
+| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
+| `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners: a site that does not keep the transparency fills them with a color of its own. |
 
 ### How a command runs
@@ -207,9 +239,10 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
 The output is written to a screen as a terminal does it, and the picture shows the lines that this screen ends up with.
 
 - **Progress bars and spinners.** A program that goes back to write over a line, or over the lines above it, shows its last state only: carriage returns, cursor moves and erasures are obeyed, and so are the rows that a program keeps still while the others scroll, as `apt` does for the bar at the bottom of the screen.
-- **Colors.** The 16 ANSI colors use the palette of the window, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. Bold is kept and dim text is gray. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
+- **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. Bold is kept and dim text is gray. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
 - **Wide characters.** A Chinese, Japanese or Korean character takes two columns, and so do most emoji, as in a terminal.
 - **Links and handles.** In text that has no color of its own, URLs are blue and `@handles` are purple.
+- **The sign of Kali.** The `㉿` of the Kali prompt is not in the font of `pyclishot`. It is drawn as a shape, a K in a circle: the prompt is the same on every machine, with no font to install.
 - **Clearing.** When a command clears the screen, the picture shows what was printed after that.
 - **Boxes and trees.** The line-drawing character set that `pstree -G` and older programs switch to is drawn with the box characters of Unicode.
 - **Other escape sequences.** Window titles, hyperlinks and the rest are dropped.

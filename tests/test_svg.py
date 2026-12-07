@@ -8,7 +8,7 @@ import pytest
 
 from pyclishot.svg import build_svg
 from pyclishot.terminal import palette_color
-from pyclishot.theme import ANSI, BUTTONS, CYAN, DARK, FG, GREEN, LIGHT, MUTED, RED, WHITE, luminance
+from pyclishot.theme import ANSI, BASH, BLUE, BUTTONS, CYAN, DARK, FG, GREEN, KALI, KALI_LIGHT, LIGHT, MUTED, POWERSHELL, RED, THEMES, WHITE, luminance
 
 CYAN_SHADE, GREEN_SHADE, MUTED_SHADE, RED_SHADE, WHITE_SHADE = (DARK.shade(color) for color in (CYAN, GREEN, MUTED, RED, WHITE))
 
@@ -159,11 +159,103 @@ def test_the_light_theme_draws_dark_text_on_a_white_window():
     assert not any(color in svg for color in dark) and all(svg.count(color) == 1 for color in BUTTONS)
 
 
-@pytest.mark.parametrize("theme", [DARK, LIGHT])
+@pytest.mark.parametrize("theme", [theme for pair in THEMES.values() for theme in pair], ids=[f"{name}{light}" for name in THEMES for light in ("", "-light")])
 def test_each_color_of_a_theme_can_be_read_on_its_window(theme):
     assert set(theme.shades) == {FG, MUTED, *ANSI}  # a shade for each color that a text can have
     assert min(contrast(shade, theme.window) for shade in theme.shades.values()) > 4
     assert contrast(theme.shades[MUTED], theme.title_bar) > 4 and contrast(theme.shades[CYAN], theme.title_bar) > 4
+
+
+def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_colors_only():
+    assert list(THEMES) == ["mac", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
+    for dark, light in THEMES.values():
+        assert luminance(*parts(dark.window)) < 0.05 and luminance(*parts(light.window)) > 0.9
+        assert dark.style is light.style  # the same title bar and the same prompt
+        assert (
+            dark.brightest == 1 and contrast("#ffffff", light.window) < 1.05 and 4.4 < (luminance(*parts(light.window)) + 0.05) / (light.brightest + 0.05) < 4.6
+        )
+
+
+def numbers(element):
+    return [float(number) for number in re.findall(r"-?\d+(?:\.\d+)?", element)]
+
+
+def test_the_title_bar_of_another_terminal_has_its_buttons_at_the_right_end():
+    lines = [[("short", None, False)]]
+    mac, width, height = build_svg(lines, "a title")
+    for theme in (KALI, POWERSHELL, BASH):
+        svg, same_width, same_height = build_svg(lines, "a title", theme=theme)
+        assert (same_width, same_height) == (width, height) == (654, 184)  # the same window
+        assert not any(f'cx="{x}"' in svg for x in (66, 86, 106)) and all(f'cx="{x}"' in mac for x in (66, 86, 106))  # no dot at the left end
+        assert texts(svg) == ["a title", "short"]
+    # thin shapes in the color of the title: a dash, a square and a cross that ends 30 before the right edge of the window, in the middle of the bar
+    for theme, gap in ((KALI, 28), (POWERSHELL, 44)):
+        svg, _, _ = build_svg(lines, "a title", theme=theme)
+        dash, square, cross = svg[svg.index(f'<g fill="none" stroke="{theme.shade(MUTED)}" stroke-width="1.1"') :].split("\n")[1:4]
+        assert cross == '<path d="M580,56.0l10,10M590,56.0l-10,10"/>'
+        assert square == f'<rect x="{580 - gap}" y="56.0" width="10" height="10"/>' and dash == f'<path d="M{580 - 2 * gap},61.0h10"/>'
+        assert "<circle" not in svg[svg.index("<path") :]
+    # round buttons of 18, 26 apart: two gray ones, and close in orange with a white cross
+    svg, _, _ = build_svg(lines, "a title", theme=BASH)
+    assert [f'<circle cx="{x}" cy="61.0" r="9" fill="{color}"/>' in svg for x, color in zip((536, 562, 588), BASH.buttons, strict=True)] == [True] * 3
+    assert BASH.buttons == ("#4b4b4b", "#4b4b4b", "#e95420") and '<path d="M585,58.0l6,6M591,58.0l-6,6" stroke="#ffffff"/>' in svg
+    # without title bar, no button either
+    assert build_svg(lines, "a title", theme=BASH, title_bar=False)[0].count("<circle") == 0
+    assert "<path" not in build_svg(lines, "a title", theme=KALI, title_bar=False)[0]
+    # with no background, the buttons move with the window
+    alone, _, _ = build_svg(lines, "a title", theme=KALI, background=False)
+    assert '<path d="M536.5,12.5l10,10M546.5,12.5l-10,10"/>' in alone
+
+
+def test_the_title_is_at_the_left_end_of_the_bar_or_in_its_middle_as_in_the_terminal_of_the_theme():
+    lines = [[("short", None, False)]]
+    title = '<text x="{}" y="65.5" font-size="12.5" fill="{}"{}>{}</text>'
+    assert title.format(134, DARK.shade(MUTED), "", "a title") in build_svg(lines, "a title")[0]  # after the dots
+    assert title.format(74, POWERSHELL.shade(MUTED), "", "a title") in build_svg(lines, "a title", theme=POWERSHELL)[0]  # where the lines start
+    # in the middle of the window, which is 566 wide from 44: 7 characters of 7.525 start 26.34 before 327
+    assert title.format(300.66, KALI.shade(MUTED), "", "a title") in build_svg(lines, "a title", theme=KALI)[0]
+    assert title.format(300.66, BASH.shade(MUTED), ' font-weight="bold"', "a title") in build_svg(lines, "a title", theme=BASH)[0]
+    # the part after the dash is cyan there too, and a light window has the same title at the same place
+    cyan = f'git - <tspan fill="{KALI.shade(CYAN)}">log</tspan>'
+    assert title.format(293.14, KALI.shade(MUTED), "", cyan) in build_svg(lines, "git - log", theme=KALI)[0]
+    assert title.format(300.66, KALI_LIGHT.shade(MUTED), "", "a title") in build_svg(lines, "a title", theme=KALI_LIGHT)[0]
+
+
+@pytest.mark.parametrize(("theme", "kept", "room"), [(KALI, 102, 24), (POWERSHELL, 134, 41), (BASH, 98, 25)])
+def test_the_title_and_the_handle_leave_the_buttons_alone(theme, kept, room):
+    def place(svg, text):
+        """Where the text that ends with `text` starts."""
+        return next(numbers(line)[0] for line in svg.split("\n") if line.endswith(f"{text}</text>"))
+
+    lines = [[("short", None, False)]]
+    # the handle ends before what the right end keeps: 30, the room of the three buttons, and 16 before the first one (15 before a round one)
+    svg, width, _ = build_svg(lines, "a title", social=HANDLE, theme=theme)
+    assert width == 654 and place(svg, HANDLE) + 9 * 7.525 == pytest.approx(44 + 566 - kept, abs=0.01)
+    assert texts(svg)[:2] == ["a title", HANDLE] and place(svg, "a title") == (74 if theme is POWERSHELL else 300.66)  # the title does not move
+    # a long title widens the window: it ends 3 columns before the handle, and one in the middle stays in the middle
+    long = "t" * 80
+    wide, wider, _ = build_svg(lines, long, social=HANDLE, theme=theme)
+    assert wider > width and place(wide, long) + 83 * 7.525 == pytest.approx(place(wide, HANDLE), abs=0.6)
+    assert place(wide, HANDLE) + 9 * 7.525 == pytest.approx(wider - 44 - kept, abs=0.01)
+    assert place(wide, long) == (74 if theme is POWERSHELL else pytest.approx(wider / 2 - 40 * 7.525, abs=0.01))
+    # a title that nobody wrote is cut instead: the window keeps its width, and the title has the room that the handle leaves
+    cut, same, _ = build_svg(lines, "c" * 200, fit=True, social=HANDLE, theme=theme)
+    assert same == width and texts(cut)[:2] == ["c" * (room - 1) + "…", HANDLE]
+    assert place(cut, "c…") + (room + 3) * 7.525 <= place(cut, HANDLE) + 0.01
+
+
+def test_the_sign_of_the_kali_prompt_is_drawn_as_a_shape_that_needs_no_font():
+    lines = [[("┌──(", GREEN, False), ("kali㉿kali", BLUE, True), (")", GREEN, False)], [("a㉿", None, False)]]
+    svg, _, _ = build_svg(lines, "t", theme=KALI)
+    assert "㉿" not in svg and texts(svg)[1:] == ["┌──(kali  kali)", "K", "a  ", "K"]  # two blanks keep its two columns in the text
+    blue, white = KALI.shade(BLUE), KALI.shade(FG)
+    # a K in a circle, in the color of the text around it: in the middle of the columns 8 and 9 of the first line, 1 and 2 of the second one
+    assert f'<circle cx="149.85" cy="111" r="6.1" fill="none" stroke="{blue}" stroke-width="1.5"/>' in svg
+    assert f'<text x="149.85" y="114" font-size="8.5" font-weight="bold" text-anchor="middle" fill="{blue}">K</text>' in svg
+    assert f'<circle cx="90.86" cy="133" r="6.1" fill="none" stroke="{white}" stroke-width="1.1"/>' in svg
+    # the line is as wide as with the character, and a line that has no sign is drawn as before
+    assert build_svg([[("x" * 70 + "㉿", None, False)]], "t")[1] == build_svg([[("x" * 72, None, False)]], "t")[1]
+    assert "<circle" not in build_svg([[("kali@kali", BLUE, True)]], "t", theme=KALI)[0]
 
 
 def test_in_the_light_theme_a_color_too_pale_to_be_read_on_white_is_darkened():

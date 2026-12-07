@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="822" height="404" viewBox="0 0 822 404" font-family="'DejaVu Sans Mono',monospace">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a0510"/><stop offset="1" stop-color="#2a0b26"/></linearGradient>
+</defs>
+<rect width="822" height="404" fill="url(#bg)"/>
+<g fill="none" stroke="#e95420" stroke-width="2">
+<rect x="53" y="63" width="716" height="298" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="720" height="302" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="724" height="306" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="728" height="310" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="732" height="314" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="736" height="318" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="740" height="322" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="744" height="326" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="748" height="330" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="752" height="334" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="756" height="338" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="760" height="342" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="764" height="346" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="768" height="350" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="772" height="354" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="776" height="358" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="780" height="362" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="784" height="366" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="788" height="370" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="792" height="374" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="796" height="378" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="800" height="382" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="804" height="386" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="734" height="316" rx="12" fill="#300a24"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#2e2e2e"/>
+<line x1="44" y1="78" x2="778" y2="78" stroke="#1d1d1d"/>
+<rect x="44" y="44" width="734" height="316" rx="12" fill="none" stroke="#262626" stroke-width="1"/>
+<circle cx="704" cy="61.0" r="9" fill="#4b4b4b"/>
+<circle cx="730" cy="61.0" r="9" fill="#4b4b4b"/>
+<circle cx="756" cy="61.0" r="9" fill="#e95420"/>
+<g fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round">
+<path d="M701,64.0h6"/>
+<rect x="727" y="58.0" width="6" height="6"/>
+<path d="M753,58.0l6,6M759,58.0l-6,6" stroke="#ffffff"/>
+</g>
+<text x="358.32" y="65.5" font-size="12.5" fill="#e8e8e8" font-weight="bold">user@ubuntu: ~</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#8ae234" font-weight="bold">user@ubuntu</tspan><tspan fill="#ffffff">:</tspan><tspan fill="#729fcf" font-weight="bold">~</tspan><tspan fill="#ffffff">$ git log --oneline --graph -8</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#ffffff">*   </tspan><tspan fill="#e5c02a">f271609f (</tspan><tspan fill="#34e2e2" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#8ae234" font-weight="bold">main</tspan><tspan fill="#e5c02a">)</tspan><tspan fill="#ffffff"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#8ae234">\</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#e5c02a">1ec78dd8</tspan><tspan fill="#ffffff"> Add LDAP discovery</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#e5c02a">a20e0be1 (</tspan><tspan fill="#8ae234" font-weight="bold">wds-mdt-pure-python-wim</tspan><tspan fill="#e5c02a">)</tspan><tspan fill="#ffffff"> Add DOWNLOAD_WIM option to wds_mdt</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#e5c02a">cae8df15</tspan><tspan fill="#ffffff"> Add nxc.helpers.klist to the PyInstaller hidden imports</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#e5c02a">61bb76a9</tspan><tspan fill="#ffffff"> Replace pybit7z with wim-nxc in wds_mdt</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#e5c02a">3e465418</tspan><tspan fill="#ffffff"> Fix lock files</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> *   </tspan><tspan fill="#e5c02a">f4b35d58</tspan><tspan fill="#ffffff"> Merge branch &#x27;main&#x27; into feat/wds_mdt</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> </tspan><tspan fill="#e5c02a">|</tspan><tspan fill="#729fcf">\</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#f03a3a">|</tspan><tspan fill="#ffffff"> * </tspan><tspan fill="#729fcf">|</tspan><tspan fill="#ffffff"> </tspan><tspan fill="#e5c02a">85b64146</tspan><tspan fill="#ffffff"> Fix lock files</tspan></text>
+</svg>

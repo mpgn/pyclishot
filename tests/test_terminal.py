@@ -1,11 +1,12 @@
 """From a raw capture to the lines shown in the window."""
 
+import random
 from pathlib import Path
 
 import pytest
 
-from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, window
-from pyclishot.theme import BLUE, CYAN, DIM, FG, GREEN, PURPLE, RED, WHITE, YELLOW
+from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window
+from pyclishot.theme import BASH, BLUE, CYAN, DARK, DIM, FG, GREEN, JOINT, KALI, NAME, NUMBER, OPTION, POWERSHELL, PURPLE, QUOTED, RED, WHITE, YELLOW
 
 CAPTURES = Path(__file__).parent / "captures"
 ACUTE = "\N{COMBINING ACUTE ACCENT}"
@@ -487,6 +488,81 @@ def test_a_command_longer_than_the_terminal_goes_on_at_the_next_line():
     ]
     wide = window([(ZHONG * 12, "")], cols=20)  # a wide character does not sit astride two lines
     assert ["".join(text for text, _, _ in line) for line in wide] == ["❯ " + ZHONG * 9, ZHONG * 3]
+
+
+def test_the_parts_of_a_command_that_a_shell_colors_are_told_apart():
+    def parts(command):
+        found = typed(command)
+        assert "".join(text for text, _ in found) == command  # nothing of the command is lost
+        return [(text, kind) for text, kind in found if not text.isspace()]
+
+    assert parts("git log --oneline -8 3 -") == [("git", NAME), ("log", None), ("--oneline", OPTION), ("-8", NUMBER), ("3", NUMBER), ("-", None)]
+    # a text in quotes, also where it ends a word that started without them, and where its last quote is missing
+    assert parts("""nxc smb -u 'a b' --format="%h %s" 'open""") == [
+        ("nxc", NAME), ("smb", None), ("-u", OPTION), ("'a b'", QUOTED), ("--format=", OPTION), ('"%h %s"', QUOTED), ("'open", QUOTED),
+    ]  # fmt: skip
+    # after what joins two commands comes the name of a program, with or without spaces; after what sends an output elsewhere, a file
+    assert parts("cat x|grep -v y 2>&1 >out &>> log; echo a && ls") == [
+        ("cat", NAME), ("x", None), ("|", JOINT), ("grep", NAME), ("-v", OPTION), ("y", None), ("2>&1", JOINT), (">", JOINT), ("out", None),
+        ("&>>", JOINT), ("log", None), (";", JOINT), ("echo", NAME), ("a", None), ("&&", JOINT), ("ls", NAME),
+    ]  # fmt: skip
+    # a variable before a command is not its name, and the program that sudo runs has one too
+    assert parts('LANG=C NAME="a b" sudo -E nmap -sV host') == [
+        ("LANG=C", None), ("NAME=", None), ('"a b"', QUOTED), ("sudo", NAME), ("-E", OPTION), ("nmap", NAME), ("-sV", OPTION), ("host", None),
+    ]  # fmt: skip
+    assert parts("") == [] and parts("  ls  ") == [("ls", NAME)]
+    # whatever is typed, each character is in one part
+    dice = random.Random(7)
+    for _ in range(2000):
+        parts("".join(dice.choice("ab8-='\"|;&<>\\ \t\n$") for _ in range(dice.randrange(12))))
+
+
+def test_a_command_has_the_colors_that_the_terminal_of_the_theme_gives_it_while_it_is_typed():
+    command = "sudo nxc smb 10.0.0.1 -u 'admin' -8 2>&1 | tee 3"
+    space = (" ", None, False)
+    # Kali: the names of the programs and the options in green, the text in quotes in yellow, what joins the commands in bold blue
+    assert prompt_line(command, style=KALI.style) == [
+        ("└─", GREEN, False), ("$", BLUE, True), space,
+        ("sudo", GREEN, False), space, ("nxc", GREEN, False), (" smb 10.0.0.1 ", None, False), ("-u", GREEN, False), space, ("'admin'", YELLOW, False), space,
+        ("-8", GREEN, False), space, ("2>&1", BLUE, True), space, ("|", BLUE, True), space, ("tee", GREEN, False), (" 3", None, False),
+    ]  # fmt: skip
+    # PowerShell: the names in yellow, the options in gray, the numbers in white, the text in quotes in cyan
+    assert prompt_line(command, style=POWERSHELL.style) == [
+        ("PS C:\\> ", None, False),
+        ("sudo", YELLOW, False), space, ("nxc", YELLOW, False), (" smb 10.0.0.1 ", None, False), ("-u", DIM, False), space, ("'admin'", CYAN, False), space,
+        ("-8", WHITE, False), (" 2>&1 | ", None, False), ("tee", YELLOW, False), space, ("3", WHITE, False),
+    ]  # fmt: skip
+    # bash colors nothing, and the window of pyclishot writes the whole command in bold white
+    assert prompt_line(command, style=BASH.style) == [
+        ("user@ubuntu", GREEN, True), (":", None, False), ("~", BLUE, True), ("$ ", None, False), (command, None, False),
+    ]  # fmt: skip
+    assert prompt_line(command) == prompt_line(command, style=DARK.style) == [("❯ ", GREEN, True), (command, WHITE, True)]
+
+
+def test_a_highlight_is_shown_over_the_colors_of_a_command():
+    # it starts in a word of one color and ends in a word of another one
+    assert prompt_line("git log --oneline -8", ["log --one", "-8"], KALI.style)[3:] == [
+        ("git", GREEN, False), (" ", None, False), ("log --one", CYAN, False), ("line", GREEN, False), (" ", None, False), ("-8", CYAN, False),
+    ]  # fmt: skip
+
+
+def test_the_prompt_of_the_theme_comes_before_each_command():
+    def shown(theme, cols=120):
+        return ["".join(text for text, _, _ in line) for line in window([("ls", "a\n"), ("echo " + "x" * 30, "")], cols=cols, theme=theme)]
+
+    assert shown(DARK) == ["❯ ls", "a", "", "❯ echo " + "x" * 30]
+    assert shown(BASH) == ["user@ubuntu:~$ ls", "a", "", "user@ubuntu:~$ echo " + "x" * 30]
+    assert shown(POWERSHELL) == ["PS C:\\> ls", "a", "", "PS C:\\> echo " + "x" * 30]
+    # the prompt of Kali takes two lines: the command is typed on the second one
+    assert shown(KALI) == ["┌──(kali㉿kali)-[~]", "└─$ ls", "a", "", "┌──(kali㉿kali)-[~]", "└─$ echo " + "x" * 30]
+    # in a narrow terminal, a long command goes on at the start of the next line, after the prompt of any theme
+    assert shown(KALI, 24)[-3:] == ["┌──(kali㉿kali)-[~]", "└─$ echo " + "x" * 15, "x" * 15]
+    assert shown(BASH, 24)[-3:] == ["user@ubuntu:~$ echo " + "x" * 4, "x" * 24, "xx"]
+    lines = window([("git log", "")], ["log"], theme=KALI)
+    assert lines == [
+        [("┌──(", GREEN, False), ("kali㉿kali", BLUE, True), (")-[", GREEN, False), ("~", None, True), ("]", GREEN, False)],
+        [("└─", GREEN, False), ("$", BLUE, True), (" ", None, False), ("git", GREEN, False), (" ", None, False), ("log", CYAN, False)],
+    ]
 
 
 def test_only_the_first_lines_of_an_output_are_shown_when_asked():

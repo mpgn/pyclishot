@@ -1,7 +1,7 @@
 """Colors and geometry of the rendered terminal window."""
 
 import colorsys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # The colors that a text can have. A screen keeps their names, and each theme has its own shade of them.
 FG, WHITE, MUTED, DIM = "fg", "white", "muted", "dim"  # WHITE is the strongest one: nearly black in the light theme
@@ -11,6 +11,11 @@ GREEN, BLUE, PURPLE, YELLOW, RED, CYAN = "green", "blue", "purple", "yellow", "r
 ANSI = [DIM, RED, GREEN, YELLOW, BLUE, PURPLE, CYAN, FG, DIM, RED, GREEN, YELLOW, BLUE, PURPLE, CYAN, WHITE]
 
 BUTTONS = ("#f85149", "#e3b341", "#56d364")  # the three dots of the title bar
+
+# What a command is made of, for the shells that color it while it is typed: the name of a program, an option, a number,
+# a text in quotes, and what joins two commands or sends the output of one elsewhere.
+NAME, OPTION, NUMBER, QUOTED, JOINT = "name", "option", "number", "quoted", "joint"
+Written = tuple[str | None, bool]  # how a text is written: its color (None: the default foreground), and whether it is bold
 
 
 def luminance(red: float, green: float, blue: float) -> float:
@@ -35,8 +40,24 @@ def darkened(color: str, most: float) -> str:
 
 
 @dataclass(frozen=True)
+class Style:
+    """What a terminal looks like, its colors apart: the title bar of its window, its prompt, and how its shell writes a command that is typed."""
+
+    # "dots": three colored dots at the left end of the title bar.
+    # "flat" and "round": minimize, maximize and close at its right end, as thin shapes or in round buttons.
+    buttons: str = "dots"
+    spacing: int = 20  # from the middle of a button to the middle of the next one
+    centered: bool = False  # the title is in the middle of the bar, and not at its left end
+    bold_title: bool = False
+    title: str | None = None  # of a window that is given no title: None is the first command
+    prompt: tuple[tuple[tuple[str, str | None, bool], ...], ...] = ((("❯ ", GREEN, True),),)  # its lines: a command is typed after the last one
+    plain: Written = (WHITE, True)  # how a command is written
+    typed: tuple[tuple[str, Written], ...] = ()  # the parts of a command that are written in another way, and how
+
+
+@dataclass(frozen=True)
 class Theme:
-    """The colors of a window."""
+    """The colors of a window, and the terminal that it looks like."""
 
     shades: dict[str, str]  # the shade of each color that a text can have
     canvas: tuple[str, str]  # diagonal gradient behind the window
@@ -46,6 +67,8 @@ class Theme:
     title_bar: str
     separator: str  # the line under the title bar
     brightest: float = 1  # the most luminance of a color that a program chose: on a light window, a pale one cannot be read
+    buttons: tuple[str, str, str] = BUTTONS  # of the title bar, from left to right; thin shapes have no color of their own
+    style: Style = Style()  # the window of pyclishot; a style cannot be changed, so the themes may share one
 
     def shade(self, color: str | None) -> str:
         """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb"."""
@@ -78,6 +101,128 @@ LIGHT = Theme(
     separator="#d8dee4",
     brightest=0.183,  # a contrast of 4.5 to 1 with the window, as its own shades have
 )  # fmt: skip
+
+# The other terminals. Their colors are the ones of the terminal, but for those that could not be read on its window: these keep
+# their hue, and are as far from the window as the shades of DARK and LIGHT are.
+
+# Kali Linux: the Kali-Dark and Kali-Light color schemes of its terminal, the prompt on two lines and the colors of its zsh
+KALI = Theme(
+    shades={
+        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#c5c8d0", DIM: "#878b98",
+        GREEN: "#5ebdab", BLUE: "#3889ff", PURPLE: "#ac77c2", YELLOW: "#fea44c", RED: "#fe4646", CYAN: "#49aee6",
+    },
+    canvas=("#05070b", "#0c1326"),
+    shadow="#367bf0",
+    window="#23252e",
+    border="#3b3f4a",
+    title_bar="#1f2229",
+    separator="#191b21",
+    style=Style(
+        buttons="flat",
+        spacing=28,
+        centered=True,
+        title="kali@kali: ~",
+        prompt=(
+            (("┌──(", GREEN, False), ("kali㉿kali", BLUE, True), (")-[", GREEN, False), ("~", None, True), ("]", GREEN, False)),
+            (("└─", GREEN, False), ("$", BLUE, True), (" ", None, False)),
+        ),
+        plain=(None, False),
+        typed=((NAME, (GREEN, False)), (OPTION, (GREEN, False)), (QUOTED, (YELLOW, False)), (JOINT, (BLUE, True))),
+    ),
+)  # fmt: skip
+KALI_LIGHT = replace(
+    KALI,
+    shades={
+        FG: "#23252e", WHITE: "#0f1014", MUTED: "#565b66", DIM: "#6b707c",
+        GREEN: "#368375", BLUE: "#2670ef", PURPLE: "#9755b3", YELLOW: "#bb5d01", RED: "#d41919", CYAN: "#1774a7",
+    },
+    canvas=("#f4f6fb", "#dde7fb"),
+    window="#ffffff",
+    border="#c9cdd6",
+    title_bar="#eff0f2",
+    separator="#dcdfe5",
+    brightest=0.183,
+)  # fmt: skip
+
+# PowerShell in Windows Terminal: the Campbell color scheme on black, One Half Light on white, and the colors of PSReadLine
+POWERSHELL = Theme(
+    shades={
+        FG: "#cccccc", WHITE: "#f2f2f2", MUTED: "#a8a8a8", DIM: "#797979",
+        GREEN: "#16c60c", BLUE: "#3b78ff", PURPLE: "#dc00c2", YELLOW: "#f9f1a5", RED: "#e74856", CYAN: "#61d6d6",
+    },
+    canvas=("#050505", "#0d1420"),
+    shadow="#3b78ff",
+    window="#0c0c0c",
+    border="#333333",
+    title_bar="#1f1f1f",
+    separator="#2b2b2b",
+    style=Style(
+        buttons="flat",
+        spacing=44,
+        title="Windows PowerShell",
+        prompt=((("PS C:\\> ", None, False),),),
+        plain=(None, False),
+        typed=((NAME, (YELLOW, False)), (OPTION, (DIM, False)), (NUMBER, (WHITE, False)), (QUOTED, (CYAN, False))),
+    ),
+)  # fmt: skip
+POWERSHELL_LIGHT = replace(
+    POWERSHELL,
+    shades={
+        FG: "#383a42", WHITE: "#16171a", MUTED: "#55585f", DIM: "#696c77",
+        GREEN: "#408240", BLUE: "#017bb0", PURPLE: "#a626a4", YELLOW: "#9b6a01", RED: "#db3021", CYAN: "#077388",
+    },
+    canvas=("#f5f6f8", "#dfe6f3"),
+    window="#fafafa",
+    border="#c8c8c8",
+    title_bar="#e8e8e8",
+    separator="#d6d6d6",
+    brightest=0.174,
+)  # fmt: skip
+
+# bash in the terminal of Ubuntu: its aubergine window, the Tango colors, and the prompt that Debian and Ubuntu give to bash
+BASH = Theme(
+    shades={
+        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#e8e8e8", DIM: "#a59ca3",
+        GREEN: "#8ae234", BLUE: "#729fcf", PURPLE: "#ad7fa8", YELLOW: "#e5c02a", RED: "#f03a3a", CYAN: "#34e2e2",
+    },
+    canvas=("#0a0510", "#2a0b26"),
+    shadow="#e95420",
+    window="#300a24",
+    border="#262626",
+    title_bar="#2e2e2e",
+    separator="#1d1d1d",
+    buttons=("#4b4b4b", "#4b4b4b", "#e95420"),
+    style=Style(
+        buttons="round",
+        spacing=26,
+        centered=True,
+        bold_title=True,
+        title="user@ubuntu: ~",
+        prompt=((("user@ubuntu", GREEN, True), (":", None, False), ("~", BLUE, True), ("$ ", None, False)),),
+        plain=(None, False),
+    ),
+)  # fmt: skip
+BASH_LIGHT = replace(
+    BASH,
+    shades={
+        FG: "#171421", WHITE: "#000000", MUTED: "#4a4a4a", DIM: "#5e5c64",
+        GREEN: "#208757", BLUE: "#12488b", PURPLE: "#a347ba", YELLOW: "#9a6d48", RED: "#c01c28", CYAN: "#1e7582",
+    },
+    canvas=("#fbf6f3", "#f6e2d9"),
+    window="#ffffff",
+    border="#c6c6c6",
+    title_bar="#ebebeb",
+    separator="#d6d6d6",
+    buttons=("#d0d0d0", "#d0d0d0", "#e95420"),
+    brightest=0.183,
+)  # fmt: skip
+
+THEMES = {
+    "mac": (DARK, LIGHT),
+    "kali": (KALI, KALI_LIGHT),
+    "powershell": (POWERSHELL, POWERSHELL_LIGHT),
+    "bash": (BASH, BASH_LIGHT),
+}  # name: dark window, light window
 
 FONT_FAMILY = "DejaVu Sans Mono"
 ADVANCE = 0.602  # width of one DejaVu Sans Mono character, in em
