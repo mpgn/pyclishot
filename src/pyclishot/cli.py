@@ -23,7 +23,7 @@ MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -90,6 +90,12 @@ def build_parser() -> argparse.ArgumentParser:
         dest="background",
         action="store_false",
         help="draw the window alone, with no gradient and no glow around it: the PNG is transparent around its corners",
+    )
+    p.add_argument(
+        "--no-topbar",
+        dest="topbar",
+        action="store_false",
+        help="draw the window with no title bar: no dots and no title above the lines (not with -t or --social, which write in that bar)",
     )
     p.add_argument("--social", default="", metavar="HANDLE", help='your handle on a social network, e.g. "@you": written at the right end of the title bar')
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
@@ -242,6 +248,9 @@ def draw(argv: Sequence[str] | None) -> None:
     blocks = [block for items in sources for block in parse_blocks(parser, items)]  # source by source: an @FILE does not reach a command of another file
     if not blocks:
         parser.error("give a command, or a file of commands with -f")
+    for option, given in (("-t", args.title is not None), ("--social", bool(args.social))):
+        if given and not args.topbar:
+            parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
     out = Path(args.out)
     kind = out.suffix.lower()
     if kind not in (".png", ".svg"):
@@ -262,7 +271,9 @@ def draw(argv: Sequence[str] | None) -> None:
     lines = window(shown, args.highlight, args.cols, args.head, args.tail)
     theme = LIGHT if args.light else DARK
     if args.title is None:  # the first command, on one line and cut to the width of the window
-        svg, width, height = build_svg(lines, " ".join(blocks[0][0].split()), fit=True, theme=theme, background=args.background, social=args.social)
+        svg, width, height = build_svg(
+            lines, " ".join(blocks[0][0].split()), fit=True, theme=theme, background=args.background, social=args.social, title_bar=args.topbar
+        )
     else:
         svg, width, height = build_svg(lines, args.title, theme=theme, background=args.background, social=args.social)
     try:

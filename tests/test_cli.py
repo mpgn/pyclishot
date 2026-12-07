@@ -51,6 +51,7 @@ def shown(svg_path):
         ("git/git-light", ["--light", *GIT]),
         ("git/git-no-background", ["--no-background", *GIT]),
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
+        ("git/git-no-topbar", ["--no-topbar", *GIT]),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
         ("unicode/unicode", UNICODE),
@@ -137,6 +138,37 @@ def test_social_writes_the_handle_at_the_right_end_of_the_title_bar(tmp_path, th
     handle, bar = ([rgb.getpixel((x, y)) for x in range(1360, 1496, 2) for y in range(106, 142)] for rgb in pictures)
     assert any(close_to(pixel, theme.shade(MUTED), 24) for pixel in handle)
     assert all(close_to(pixel, theme.title_bar, 4) for pixel in bar)
+
+
+@pytest.mark.parametrize(("theme", "light"), [(DARK, []), (LIGHT, ["--light"])])
+def test_no_topbar_draws_the_window_without_its_title_bar(tmp_path, theme, light):
+    out, plain = tmp_path / "shot.png", tmp_path / "plain.png"
+    main(["-o", str(out), "--no-topbar", *light, *GIT])
+    main(["-o", str(plain), *light, *GIT])
+    assert shown(out.with_suffix(".svg")) == shown(plain.with_suffix(".svg"))[1:]  # the lines, and no title above them
+    with Image.open(out) as png, Image.open(plain) as other:
+        # at the default scale: 38 lower, which is the bar of 34 and 4 of the room above the lines
+        assert png.size == (1644, 732) and other.size == (1644, 808)
+        bare, whole = png.convert("RGB"), other.convert("RGB")
+    # where the bar is, the window has its own color from one side to the other: no dot, no title
+    assert close_to(whole.getpixel((132, 122)), BUTTONS[0], 4) and close_to(whole.getpixel((800, 100)), theme.title_bar, 4)
+    assert all(close_to(bare.getpixel((x, y)), theme.window, 4) for x in range(100, 1544, 4) for y in (100, 122))
+    # the lines are drawn the same, 76 pixels higher
+    lines = (148, 88 + 2 * (34 + 24), 1496, 808 - 88 - 2 * 16)
+    moved = (lines[0], lines[1] - 76, lines[2], lines[3] - 76)
+    assert len(whole.crop(lines).getcolors(1 << 20)) > 50  # with their glyphs
+    assert max(high for _, high in ImageChops.difference(bare.crop(moved), whole.crop(lines)).getextrema()) <= 8
+
+
+def test_no_topbar_and_no_background_draw_the_lines_in_a_frame_alone(tmp_path):
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--no-topbar", "--no-background", *GIT])
+    with Image.open(out) as png:
+        assert png.size == (2 * (822 - 2 * 44 + 2), 2 * (404 - 38 - 2 * 44 + 2))
+        rgba = png.convert("RGBA")
+    assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
+    assert all(close_to(rgba.getpixel((x, 36)), DARK.window, 4) and rgba.getpixel((x, 36))[3] == 255 for x in range(30, 1440, 4))  # no dot in the corner
+    assert shown(out.with_suffix(".svg"))[0] == "❯ git log --oneline --graph -8"
 
 
 def test_scale_sets_the_pixel_density(tmp_path):
@@ -430,6 +462,12 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
                 "saved.txt is a file, not a command: to draw it as the output of a command, write the command then @saved.txt; "
                 "to run the commands that it lists, write -f saved.txt"
             ),
+        ),
+        (["-o", "x.png", "--no-topbar", "-t", "git - log", LEAVE_A_TRACE], 2, "-t and --no-topbar do not go together: -t writes in the title bar"),
+        (
+            ["-o", "x.png", "--no-topbar", "--social", "@you", LEAVE_A_TRACE],
+            2,
+            "--social and --no-topbar do not go together: --social writes in the title bar",
         ),
         (["-o", "x.png"], 2, "give a command, or a file of commands with -f"),
         (["-o", "x.png", "-f", "comments.txt"], 2, "comments.txt lists no command"),

@@ -52,6 +52,28 @@ def test_without_background_the_window_is_drawn_alone():
     assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="1"') :])
 
 
+def test_without_title_bar_the_window_starts_with_its_lines():
+    lines = [[("short", None, False)]]
+    with_it, width, height = build_svg(lines, "git - log")
+    svg, same_width, lower = build_svg(lines, "git - log", title_bar=False)
+    # no bar of 34, and 20 above the first line in place of 24: its capitals are as far from the top of the window as its foot is from the bottom
+    assert (same_width, lower) == (width, height - 34 - 4) == (654, 146)
+    assert f'<rect x="44" y="44" width="566" height="58" rx="12" fill="{DARK.window}"/>' in svg
+    assert "<circle" not in svg and "<path" not in svg and "<line " not in svg  # no dots, no bar, no line under it
+    assert texts(svg) == ["short"]  # no title
+    line = '<text x="74" y="{}" font-size="14" xml:space="preserve">'
+    assert line.format(78) in svg and line.format(116) in with_it  # the line, 38 higher
+    # what the bar would hold is not drawn, and widens nothing: a long title, a handle
+    assert build_svg(lines, "t" * 200, social="h" * 200, title_bar=False) == (svg, same_width, lower)
+    assert build_svg(lines, "c" * 200, fit=True, title_bar=False) == (svg, same_width, lower)
+    light, _, _ = build_svg(lines, "git - log", theme=LIGHT, title_bar=False)
+    assert f'<rect x="44" y="44" width="566" height="58" rx="12" fill="{LIGHT.window}"/>' in light and LIGHT.title_bar not in light
+    assert re.sub(r"#[0-9a-f]{6}", "", light) == re.sub(r"#[0-9a-f]{6}", "", svg)  # only the colors differ
+    alone, alone_width, alone_height = build_svg(lines, "git - log", background=False, title_bar=False)
+    assert (alone_width, alone_height) == (568, 60) and '<rect x="1" y="1" width="566" height="58" rx="12"' in alone
+    assert '<text x="31" y="35" font-size="14"' in alone and texts(alone) == ["short"]
+
+
 HANDLE = "@mpgn_x64"
 
 

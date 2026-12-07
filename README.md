@@ -146,6 +146,19 @@ pyclishot -o git-social.png --social @mpgn_x64 "git log --oneline --graph -8"
 
 The handle is always whole. When it does not fit next to a title that you gave with `-t`, the window gets wider. The title by default, which is the command, is cut shorter.
 
+### A window with no title bar
+
+For a picture that shows the lines and nothing else, `--no-topbar` leaves out the title bar, with its three dots and its title:
+
+```bash
+pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-no-topbar.png"
+     width="70%" alt="The output of git log drawn by pyclishot in a window that has no title bar">
+
+`-t` and `--social` write in the title bar: `pyclishot` refuses them with `--no-topbar`.
+
 ### Options
 
 | Option | Effect |
@@ -160,6 +173,7 @@ The handle is always whole. When it does not fit next to a title that you gave w
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--light` | Draw a light window: dark text on white. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
+| `--no-topbar` | Draw the window with no title bar: no dots and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners: a site that does not keep the transparency fills them with a color of its own. |
 
 ### How a command runs

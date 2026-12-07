@@ -51,31 +51,33 @@ def glow(x: int, y: int, width: int, height: int, color: str) -> list[str]:
     return [*rings, "</g>"]
 
 
-def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK, background: bool = True, social: str = "") -> tuple[str, int, int]:
+def build_svg(
+    lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK, background: bool = True, social: str = "", title_bar: bool = True
+) -> tuple[str, int, int]:
     """Draw a terminal window titled `title` and showing `lines`, with the colors of `theme`: return the SVG, its width and its height.
 
     The part of the title after " - " is drawn in cyan, and a long title widens the window. `fit` is for a title that
     nobody wrote, as a command is: it has one color, and it is cut to the width that the lines give to the window.
     Without `background`, the window is drawn alone: no canvas and no glow around it, in a picture that is only as
     large as the window, and transparent around its round corners. `social` is a handle that is written at the right
-    end of the title bar: it is kept whole, and the window widens when the title leaves it no room.
+    end of the title bar: it is kept whole, and the window widens when the title leaves it no room. Without
+    `title_bar`, the window starts with its lines: it has no bar, no dots, and neither the title nor the handle.
     """
     outer = OUTER if background else NO_MARGIN
+    bar_height = BAR if title_bar else 0
+    above = 24 if title_bar else 20  # over the first line: with no bar, as much room as under the last line
     lines = [[(text.translate(UNDRAWABLE), color, bold) for text, color, bold in line] for line in lines]
-    title, social = title.translate(UNDRAWABLE), social.translate(UNDRAWABLE).strip()
+    title, social = (title.translate(UNDRAWABLE), social.translate(UNDRAWABLE).strip()) if title_bar else ("", "")  # they are written on the bar
     aside = columns(social) + HANDLE_GAP if social else 0  # columns of the title bar that are not for the title
     cols = max((sum(columns(text) for text, _, _ in line) for line in lines), default=0)
     win_w = round(max(cols, MIN_COLS) * CHAR_WIDTH + 2 * PAD)
     if fit:
         title = shortened(title, int((win_w - TITLE_X - PAD) / (TITLE_SIZE * ADVANCE)) - aside)
     win_w = max(win_w, round(TITLE_X + (columns(title) + aside) * TITLE_SIZE * ADVANCE + PAD))  # a long title widens the window
-    win_h = BAR + 24 + len(lines) * LINE_HEIGHT + 16
+    win_h = bar_height + above + len(lines) * LINE_HEIGHT + 16
     width, height = win_w + 2 * outer, win_h + 2 * outer
     x0 = outer + PAD
-    cy = outer + BAR / 2
 
-    # the title bar has the round corners of the window at the top
-    bar = f"M{outer},{outer + BAR}v{RADIUS - BAR}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{-RADIUS}h{win_w - 2 * RADIUS}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{RADIUS}v{BAR - RADIUS}z"
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="\'{FONT_FAMILY}\',monospace">'
     ]
@@ -87,26 +89,30 @@ def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = D
             f'<rect width="{width}" height="{height}" fill="url(#bg)"/>',
             *glow(outer, outer, win_w, win_h, theme.shadow),
         ]
-    svg += [
-        f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="{theme.window}"/>',
-        f'<path d="{bar}" fill="{theme.title_bar}"/>',
-        f'<line x1="{outer}" y1="{outer + BAR}" x2="{outer + win_w}" y2="{outer + BAR}" stroke="{theme.separator}"/>',
-        f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="none" stroke="{theme.border}" stroke-width="1"/>',
-    ]
-    for i, color in enumerate(BUTTONS):
-        svg.append(f'<circle cx="{outer + 22 + i * 20}" cy="{cy}" r="6" fill="{color}"/>')
+    svg.append(f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="{theme.window}"/>')
+    if title_bar:  # it has the round corners of the window at the top
+        bar = f"M{outer},{outer + BAR}v{RADIUS - BAR}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{-RADIUS}h{win_w - 2 * RADIUS}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{RADIUS}v{BAR - RADIUS}z"
+        svg += [
+            f'<path d="{bar}" fill="{theme.title_bar}"/>',
+            f'<line x1="{outer}" y1="{outer + BAR}" x2="{outer + win_w}" y2="{outer + BAR}" stroke="{theme.separator}"/>',
+        ]
+    svg.append(f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="none" stroke="{theme.border}" stroke-width="1"/>')
+    if title_bar:
+        cy = outer + BAR / 2
+        for i, color in enumerate(BUTTONS):
+            svg.append(f'<circle cx="{outer + 22 + i * 20}" cy="{cy}" r="6" fill="{color}"/>')
 
-    head, dash, subject = (title, "", "") if fit else title.partition(" - ")  # a command has dashes of its own
-    label = placed([(head + dash, MUTED, False), (subject, CYAN, False)], outer + TITLE_X, TITLE_SIZE * ADVANCE, theme)
-    label = label or escape(head + dash) + (f'<tspan fill="{theme.shade(CYAN)}">{escape(subject)}</tspan>' if subject else "")
-    svg.append(f'<text x="{outer + TITLE_X}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}">{label}</text>')
+        head, dash, subject = (title, "", "") if fit else title.partition(" - ")  # a command has dashes of its own
+        label = placed([(head + dash, MUTED, False), (subject, CYAN, False)], outer + TITLE_X, TITLE_SIZE * ADVANCE, theme)
+        label = label or escape(head + dash) + (f'<tspan fill="{theme.shade(CYAN)}">{escape(subject)}</tspan>' if subject else "")
+        svg.append(f'<text x="{outer + TITLE_X}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}">{label}</text>')
 
-    if social:  # its last character ends where the lines of the window may end
-        x = round(outer + win_w - PAD - columns(social) * TITLE_SIZE * ADVANCE, 2)
-        label = placed([(social, MUTED, False)], x, TITLE_SIZE * ADVANCE, theme) or escape(social)
-        svg.append(f'<text x="{x}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}" xml:space="preserve">{label}</text>')
+        if social:  # its last character ends where the lines of the window may end
+            x = round(outer + win_w - PAD - columns(social) * TITLE_SIZE * ADVANCE, 2)
+            label = placed([(social, MUTED, False)], x, TITLE_SIZE * ADVANCE, theme) or escape(social)
+            svg.append(f'<text x="{x}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}" xml:space="preserve">{label}</text>')
 
-    y = outer + BAR + 24 + 14
+    y = outer + bar_height + above + 14
     for line in lines:
         if line:
             spans = placed(line, x0, CHAR_WIDTH, theme)
