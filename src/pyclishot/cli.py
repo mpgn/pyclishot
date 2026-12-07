@@ -73,7 +73,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
     p.add_argument("--light", action="store_true", help="draw a light window: dark text on white")
-    p.add_argument("--no-background", dest="background", action="store_false", help="draw the window alone, with no gradient and no glow around it: the PNG is transparent around its corners")
+    p.add_argument(
+        "--no-background",
+        dest="background",
+        action="store_false",
+        help="draw the window alone, with no gradient and no glow around it: the PNG is transparent around its corners",
+    )
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
         "blocks",
