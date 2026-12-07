@@ -99,6 +99,22 @@ def test_light_draws_the_same_window_with_dark_text_on_white(tmp_path):
     assert light == dark
 
 
+def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path):
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--scale", "1", "--no-background", *GIT])
+    with Image.open(out) as png:
+        assert png.size == (822 - 2 * 44 + 2, 410 - 2 * 44 + 2)
+        rgba = png.convert("RGBA")
+    assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
+    assert rgba.getpixel((rgba.width - 1, rgba.height - 1))[3] == 0
+    assert rgba.getpixel((rgba.width // 2, 0))[3] > 0  # the border, on the edge of the picture
+    assert close_to(rgba.getpixel((400, 250))[:3], DARK.window, 4)
+    assert rgba.getpixel((400, 250))[3] == 255
+    assert close_to(rgba.getpixel((23, 21))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert "url(#bg)" not in svg and "stroke-opacity" not in svg
+
+
 def test_scale_sets_the_pixel_density(tmp_path):
     for scale, size in (("1", (822, 410)), ("3", (2466, 1230)), ("1.5", (1233, 615))):
         out = tmp_path / f"shot-{scale}.png"

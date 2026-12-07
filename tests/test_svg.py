@@ -1,6 +1,7 @@
 """Drawing of the window."""
 
 import colorsys
+import re
 from xml.dom import minidom
 
 import pytest
@@ -33,6 +34,22 @@ def test_the_glow_around_the_window_is_drawn_without_a_filter():
     ]
     # from the window outwards it fades to nothing: no edge shows where it stops, under a window of one line either
     assert len(shades) > 20 and shades == sorted(shades, reverse=True) and shades[-1] < 0.005
+
+
+def test_without_background_the_window_is_drawn_alone():
+    lines = [[("short", None, False)]]
+    with_it, width, height = build_svg(lines, "git - log")
+    svg, alone_width, alone_height = build_svg(lines, "git - log", background=False)
+    assert (alone_width, alone_height) == (width - 2 * 44 + 2, height - 2 * 44 + 2)  # a margin of 1 keeps the whole border
+    assert "url(#bg)" not in svg and "<linearGradient" not in svg and "stroke-opacity" not in svg  # no canvas, no glow
+    assert '<rect x="1" y="1" width="566" height="102" rx="12" fill="#' in svg
+    assert texts(svg) == texts(with_it)
+
+    # the same window, moved to the corner of the picture
+    def placeless(window):
+        return re.sub(r'(x|y|x1|y1|x2|y2|cx|cy)="[\d.]+"|d="M[\d.]+,[\d.]+', "", window)
+
+    assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="1"') :])
 
 
 def test_window_grows_with_the_text():

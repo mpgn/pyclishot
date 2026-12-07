@@ -11,6 +11,7 @@ Line = list[Segment]  # an empty list is a blank line
 BOLD = ' font-weight="bold"'
 RADIUS = 12  # of the corners of the window
 GLOW_BLUR, GLOW_DROP, GLOW_OPACITY = 14, 10, 0.28  # the glow is a blurred copy of the window, a little lower
+NO_MARGIN = 1  # around a window drawn without its background: the outer half of its border stays in the picture
 
 # Code points that cannot be drawn. XML 1.0 forbids the control characters, the halves of a pair and the last two
 # of the plane: one of them makes the whole document unreadable. After a next line (0x85) or a paragraph separator
@@ -49,12 +50,13 @@ def glow(x: int, y: int, width: int, height: int, color: str) -> list[str]:
     return [*rings, "</g>"]
 
 
-def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK) -> tuple[str, int, int]:
+def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK, background: bool = True) -> tuple[str, int, int]:
     """Draw a terminal window titled `title` and showing `lines`, with the colors of `theme`: return the SVG, its width and its height.
 
     The part of the title after " - " is drawn in cyan, and a long title widens the window. `fit` is for a title that
     nobody wrote, as a command is: it has one color, and it is cut to the width that the lines give to the window.
     """
+    outer = OUTER if background else NO_MARGIN
     lines = [[(text.translate(UNDRAWABLE), color, bold) for text, color, bold in line] for line in lines]
     title = title.translate(UNDRAWABLE)
     cols = max((sum(columns(text) for text, _, _ in line) for line in lines), default=0)
@@ -63,33 +65,38 @@ def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = D
         title = shortened(title, int((win_w - TITLE_X - PAD) / (TITLE_SIZE * ADVANCE)))
     win_w = max(win_w, round(TITLE_X + columns(title) * TITLE_SIZE * ADVANCE + PAD))  # a long title widens the window
     win_h = BAR + 24 + len(lines) * LINE_HEIGHT + 16
-    width, height = win_w + 2 * OUTER, win_h + 2 * OUTER
-    x0 = OUTER + PAD
-    cy = OUTER + BAR / 2
+    width, height = win_w + 2 * outer, win_h + 2 * outer
+    x0 = outer + PAD
+    cy = outer + BAR / 2
 
     # the title bar has the round corners of the window at the top
-    bar = f"M{OUTER},{OUTER + BAR}v{RADIUS - BAR}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{-RADIUS}h{win_w - 2 * RADIUS}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{RADIUS}v{BAR - RADIUS}z"
+    bar = f"M{outer},{outer + BAR}v{RADIUS - BAR}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{-RADIUS}h{win_w - 2 * RADIUS}a{RADIUS},{RADIUS} 0 0 1 {RADIUS},{RADIUS}v{BAR - RADIUS}z"
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="\'{FONT_FAMILY}\',monospace">',
-        "<defs>",
-        f'<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{theme.canvas[0]}"/><stop offset="1" stop-color="{theme.canvas[1]}"/></linearGradient>',
-        "</defs>",
-        f'<rect width="{width}" height="{height}" fill="url(#bg)"/>',
-        *glow(OUTER, OUTER, win_w, win_h, theme.shadow),
-        f'<rect x="{OUTER}" y="{OUTER}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="{theme.window}"/>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" font-family="\'{FONT_FAMILY}\',monospace">'
+    ]
+    if background:
+        svg += [
+            "<defs>",
+            f'<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{theme.canvas[0]}"/><stop offset="1" stop-color="{theme.canvas[1]}"/></linearGradient>',
+            "</defs>",
+            f'<rect width="{width}" height="{height}" fill="url(#bg)"/>',
+            *glow(outer, outer, win_w, win_h, theme.shadow),
+        ]
+    svg += [
+        f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="{theme.window}"/>',
         f'<path d="{bar}" fill="{theme.title_bar}"/>',
-        f'<line x1="{OUTER}" y1="{OUTER + BAR}" x2="{OUTER + win_w}" y2="{OUTER + BAR}" stroke="{theme.separator}"/>',
-        f'<rect x="{OUTER}" y="{OUTER}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="none" stroke="{theme.border}" stroke-width="1"/>',
+        f'<line x1="{outer}" y1="{outer + BAR}" x2="{outer + win_w}" y2="{outer + BAR}" stroke="{theme.separator}"/>',
+        f'<rect x="{outer}" y="{outer}" width="{win_w}" height="{win_h}" rx="{RADIUS}" fill="none" stroke="{theme.border}" stroke-width="1"/>',
     ]
     for i, color in enumerate(BUTTONS):
-        svg.append(f'<circle cx="{OUTER + 22 + i * 20}" cy="{cy}" r="6" fill="{color}"/>')
+        svg.append(f'<circle cx="{outer + 22 + i * 20}" cy="{cy}" r="6" fill="{color}"/>')
 
     head, dash, subject = (title, "", "") if fit else title.partition(" - ")  # a command has dashes of its own
-    label = placed([(head + dash, MUTED, False), (subject, CYAN, False)], OUTER + TITLE_X, TITLE_SIZE * ADVANCE, theme)
+    label = placed([(head + dash, MUTED, False), (subject, CYAN, False)], outer + TITLE_X, TITLE_SIZE * ADVANCE, theme)
     label = label or escape(head + dash) + (f'<tspan fill="{theme.shade(CYAN)}">{escape(subject)}</tspan>' if subject else "")
-    svg.append(f'<text x="{OUTER + TITLE_X}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}">{label}</text>')
+    svg.append(f'<text x="{outer + TITLE_X}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}">{label}</text>')
 
-    y = OUTER + BAR + 24 + 14
+    y = outer + BAR + 24 + 14
     for line in lines:
         if line:
             spans = placed(line, x0, CHAR_WIDTH, theme)

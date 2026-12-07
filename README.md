@@ -118,6 +118,7 @@ Programs choose their colors for a dark screen. In a light window, a color that 
 | `--cols N` | Width of the terminal, in columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Default: 120. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--light` | Draw a light window: dark text on white. |
+| `--noèbackground` | Draw the window alone. |
 
 ### How a command runs
 
