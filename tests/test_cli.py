@@ -26,6 +26,7 @@ DOCKER = [
 ]  # fmt: skip
 PYTEST = ["--cols", "110", "--head", "6", "--tail", "3", "pytest --no-header -v tests/test_svg.py", f"@{EXAMPLES / 'pytest/pytest.ansi'}"]
 UNICODE = ["-t", "Unicode support - emoji, accents, 日本語, 한국어", "./build-docs.sh", f"@{EXAMPLES / 'unicode/docs.ansi'}"]
+GREP = ['git grep -n "^def " src/pyclishot/cli.py', f"@{EXAMPLES / 'grep/grep.ansi'}"]  # lines longer than the terminal
 SYSTEM_FONTS = (
     "unicode/unicode",
     "unicode/unicode-light",
@@ -52,6 +53,7 @@ def shown(svg_path):
         ("git/git-no-background", ["--no-background", *GIT]),
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("git/git-no-topbar", ["--no-topbar", *GIT]),
+        ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
         ("unicode/unicode", UNICODE),
@@ -175,6 +177,43 @@ def test_no_topbar_and_no_background_draw_the_lines_in_a_frame_alone(tmp_path):
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert all(close_to(rgba.getpixel((x, 36)), DARK.window, 4) and rgba.getpixel((x, 36))[3] == 255 for x in range(30, 1440, 4))  # no dot in the corner
     assert shown(out.with_suffix(".svg"))[0] == "❯ git log --oneline --graph -8"
+
+
+def test_by_default_a_long_line_widens_the_window_and_cols_fixes_the_width(tmp_path):
+    out, saved = tmp_path / "shot.svg", tmp_path / "saved.txt"
+
+    def width():
+        return int(re.search(r'<svg[^>]* width="(\d+)"', out.read_text(encoding="utf-8"))[1])
+
+    saved.write_text("x" * 150 + "\nshort\n")
+    main(["-o", str(out), "cmd", f"@{saved}"])
+    assert shown(out)[2:] == ["x" * 150, "short"] and width() == round(150 * 14 * 0.602 + 60) + 88  # the window is as wide as the line
+    main(["-o", str(out), "--cols", "120", "cmd", f"@{saved}"])
+    assert shown(out)[2:] == ["x" * 120, "x" * 30, "short"] and width() == round(120 * 14 * 0.602 + 60) + 88
+    main(["-o", str(out), "--cols", "160", "cmd", f"@{saved}"])
+    assert shown(out)[2:] == ["x" * 150, "short"]
+    # a command too
+    main(["-o", str(out), "c" * 150, f"@{saved}"])
+    assert shown(out)[1:3] == ["❯ " + "c" * 150, "x" * 150] and width() == round(152 * 14 * 0.602 + 60) + 88
+    main(["-o", str(out), "--cols", "100", "c" * 150, f"@{saved}"])
+    assert shown(out)[1:5] == ["❯ " + "c" * 98, "c" * 52, "x" * 100, "x" * 50]
+    # no window is wider than 210 columns: from there a line goes on at the next one
+    saved.write_text("y" * 450 + "\n")
+    main(["-o", str(out), "cmd", f"@{saved}"])
+    assert shown(out)[2:] == ["y" * 210, "y" * 210, "y" * 30] and width() == round(210 * 14 * 0.602 + 60) + 88
+
+
+def test_by_default_a_command_sees_120_columns_and_its_long_line_is_kept_whole(tmp_path):
+    out = tmp_path / "shot.svg"
+    columns = f'{PYTHON} -c "import shutil; print(shutil.get_terminal_size().columns)"'
+    main(["-o", str(out), "-t", "t", columns])
+    assert shown(out)[-1] == "120"  # not the width that the window may get
+    main(["-o", str(out), "-t", "t", "--cols", "97", columns])
+    assert shown(out)[-1] == "97"
+    main(["-o", str(out), "-t", "t", f"{PYTHON} -c \"print('x' * 150)\""])
+    assert shown(out)[-1] == "x" * 150
+    main(["-o", str(out), "-t", "t", "--cols", "120", f"{PYTHON} -c \"print('x' * 150)\""])
+    assert shown(out)[-2:] == ["x" * 120, "x" * 30]
 
 
 def test_scale_sets_the_pixel_density(tmp_path):

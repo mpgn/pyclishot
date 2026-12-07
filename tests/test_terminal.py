@@ -417,6 +417,49 @@ def test_long_lines_wrap_and_keep_their_colors():
     assert output_lines("ab\x1b[31mcdef\x1b[0mgh", 4) == [[("ab", None, False), ("cd", RED, False)], [("ef", RED, False), ("gh", None, False)]]
 
 
+def widened(raw, cols, widest):
+    return ["".join(text for text, _, _ in line) for line in output_lines(raw, cols, widest)]
+
+
+def test_with_a_widest_width_a_long_line_is_kept_whole():
+    raw = "ab\x1b[31mcdef\x1b[0mgh\nij\n"
+    assert widened(raw, 4, None) == ["abcd", "efgh", "ij"]
+    assert widened(raw, 4, 10) == ["abcdefgh", "ij"]
+    assert output_lines(raw, 4, 10)[0] == [("ab", None, False), ("cdef", RED, False), ("gh", None, False)]  # with its colors
+    assert widened(raw, 4, 6) == ["abcdef", "gh", "ij"]  # no wider than asked: the line goes on at the next one from there
+    assert widened(raw, 4, 4) == widened(raw, 4, 3) == ["abcd", "efgh", "ij"]  # a width that is not wider changes nothing
+    assert widened(ZHONG * 3, 5, 10) == [ZHONG * 3]  # a wide character that had half its room
+    assert widened("abc\x1b[5bd", 4, 10) == ["ab" + "c" * 6 + "d"]  # a character that is written five times more
+
+
+def test_an_output_that_fits_is_shown_as_the_terminal_of_the_command_shows_it():
+    at_the_edge = "ab\x1b[999CX\n"  # the cursor goes to the last column: a program places a text from the right edge
+    assert widened(at_the_edge, 10, None) == widened(at_the_edge, 10, 20) == ["ab       X"]
+    # a program that turned the line wrap off wants its long line cut: nothing went on at the next line, nothing is widened
+    assert widened("\x1b[?7labcdefgh\n", 4, 10) == ["abch"]
+    # the limit: with a line that is too long, all the output is shown as the wider terminal shows it
+    assert widened(at_the_edge + "y" * 12 + "\n", 10, 20) == ["ab" + " " * 17 + "X", "y" * 12]
+
+
+def test_with_a_widest_width_a_long_command_stays_on_one_line_and_each_output_is_taken_alone():
+    command = "echo " + "x" * 30 + " host"
+    assert window([(command, "ok\n")], ["host"], cols=20, widest=50) == [
+        [("❯ ", GREEN, True), ("echo " + "x" * 30 + " ", WHITE, True), ("host", CYAN, True)],
+        [("ok", None, False)],
+    ]
+    lines = window([("a", "y" * 30 + "\n"), ("b", "ab\x1b[999CX\n"), ("z" * 60, "")], cols=20, widest=50)
+    assert ["".join(text for text, _, _ in line) for line in lines] == [
+        "❯ a",
+        "y" * 30,  # too long for 20 columns: kept whole
+        "",
+        "❯ b",
+        "ab" + " " * 17 + "X",  # this output fits in 20 columns: its last column is the 20th
+        "",
+        "❯ " + "z" * 48,  # a command longer than the widest width goes on at the next line
+        "z" * 12,
+    ]
+
+
 def test_huge_counts_are_harmless():
     # as many lines as the screen has are inserted: the first one leaves it
     assert small("ab\x1b[99999999999999999999L\x1b[99999999999999999999@X\x1b[99999999999999999999b") == ["  XXXXXXXX"]

@@ -103,6 +103,7 @@ class Screen:
 
     def __init__(self, cols: int, rows: int = ROWS) -> None:
         self.cols, self.rows = cols, rows
+        self.wrapped = False  # a line had no room for a character, which started the next line: a wider screen would show that line whole
         self.reset()
 
     def reset(self) -> None:
@@ -239,6 +240,7 @@ class Screen:
                 continue
             if self.x + size > self.cols:  # no room left on the line
                 if self.wrap:
+                    self.wrapped = True
                     self.x = 0
                     self.down()
                 elif size == 1:
@@ -488,10 +490,17 @@ def recolor(segs: Line, rules: Iterable[tuple[re.Pattern[str], str]]) -> Line:
     return segs
 
 
-def output_lines(raw: str, cols: int) -> list[Line]:
-    """The lines that a terminal `cols` columns wide shows once the captured output `raw` is written to it."""
+def output_lines(raw: str, cols: int, widest: int | None = None) -> list[Line]:
+    """The lines that a terminal `cols` columns wide shows once the captured output `raw` is written to it.
+
+    With `widest`, a line that is too long for this terminal is not cut in two: the lines are then the ones that a terminal
+    `widest` columns wide shows. An output that fits in `cols` columns is shown as the terminal of the command shows it.
+    """
     screen = Screen(cols)
     screen.feed(raw)
+    if widest is not None and widest > cols and screen.wrapped:
+        screen = Screen(widest)
+        screen.feed(raw)
     lines = []
     for line in collapse_layers(screen.shown()):
         if is_cut_mark(line):  # where a saved output was cut by hand
@@ -538,15 +547,24 @@ def ends_only(lines: list[Line], head: int | None, tail: int | None) -> list[Lin
     return [*first, [("…", DIM, False)], *last]
 
 
-def window(blocks: Iterable[tuple[str, str]], highlights: Sequence[str] = (), cols: int = 120, head: int | None = None, tail: int | None = None) -> list[Line]:
+def window(
+    blocks: Iterable[tuple[str, str]],
+    highlights: Sequence[str] = (),
+    cols: int = 120,
+    head: int | None = None,
+    tail: int | None = None,
+    widest: int | None = None,
+) -> list[Line]:
     """All the lines of the window: for each (command, raw output) block the prompt with the command, then the output.
 
-    With `head` or `tail`, only that many lines of the start or of the end of each output are shown.
+    With `head` or `tail`, only that many lines of the start or of the end of each output are shown. The terminal is `cols`
+    columns wide, and a longer line goes on at the start of the next one. With `widest`, such a line is kept whole instead,
+    up to that many columns: this goes for a command, and for the output that has the line.
     """
     lines: list[Line] = []
     for command, raw in blocks:
         if lines:
             lines.append([])
-        lines += prompt_lines(command, highlights, cols)
-        lines += ends_only(output_lines(raw, cols), head, tail)
+        lines += prompt_lines(command, highlights, max(cols, widest or 0))
+        lines += ends_only(output_lines(raw, cols, widest), head, tail)
     return lines

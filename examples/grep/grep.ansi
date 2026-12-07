@@ -1,0 +1,13 @@
+src/pyclishot/cli.py[36m:[m37[36m:[m[1;31mdef [mpositive(kind: Callable[[str], float], name: str, most: float = math.inf) -> Callable[[str], float]:
+src/pyclishot/cli.py[36m:[m52[36m:[m[1;31mdef [mbuild_parser() -> argparse.ArgumentParser:
+src/pyclishot/cli.py[36m:[m114[36m:[m[1;31mdef [mparse_blocks(parser: argparse.ArgumentParser, items: Sequence[tuple[str, str | None]]) -> list[tuple[str, str | None, str]]:
+src/pyclishot/cli.py[36m:[m137[36m:[m[1;31mdef [mdecoded(data: bytes, errors: str = "replace") -> str:
+src/pyclishot/cli.py[36m:[m144[36m:[m[1;31mdef [msaved(data: bytes) -> str:
+src/pyclishot/cli.py[36m:[m149[36m:[m[1;31mdef [mlisted(path: str) -> list[tuple[str, str]]:
+src/pyclishot/cli.py[36m:[m186[36m:[m[1;31mdef [mfail(message: str) -> None:
+src/pyclishot/cli.py[36m:[m190[36m:[m[1;31mdef [msay(line: str = "") -> None:
+src/pyclishot/cli.py[36m:[m196[36m:[m[1;31mdef [mwarn(line: str) -> None:
+src/pyclishot/cli.py[36m:[m207[36m:[m[1;31mdef [mrecord(command: str, cols: int) -> str:
+src/pyclishot/cli.py[36m:[m220[36m:[m[1;31mdef [mwritable(path: Path) -> None:
+src/pyclishot/cli.py[36m:[m230[36m:[m[1;31mdef [mmain(argv: Sequence[str] | None = None) -> None:
+src/pyclishot/cli.py[36m:[m240[36m:[m[1;31mdef [mdraw(argv: Sequence[str] | None) -> None:

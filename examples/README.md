@@ -19,6 +19,9 @@ pyclishot -o unicode-light.png --light -t "Unicode support - emoji, accents, 日
 # pytest
 pyclishot -o pytest.png --cols 110 --head 6 --tail 3 "pytest --no-header -v tests/test_svg.py" @pytest.ansi
 
+# grep: two lines are longer than the 120 columns of the terminal, and the window is as wide as the longest one
+pyclishot -o grep.png 'git grep -n "^def " src/pyclishot/cli.py' @grep.ansi
+
 # docker
 pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
     --highlight ghcr.io/pennyw0rth/netexec \

@@ -113,7 +113,7 @@ The picture shows all that the command printed, so a long output makes a tall pi
 
 - draw the first lines only: `pyclishot -o help.png --head 20 "mytool --help"` stops after 20 lines of output and marks the cut with a dimmed `…`. The command still runs to its end, with its colors: there is no pipe to `head` to take them away;
 - or the last ones with `--tail 20`, or both ends: `--head 5 --tail 10` draws the first 5 lines, a `…`, then the last 10;
-- make the terminal narrower with `--cols 90`: programs that fit their output to the terminal print shorter lines;
+- make the terminal narrower with `--cols 90`: programs that fit their output to the terminal print shorter lines, and a line that is longer still goes on at the next one;
 - to cut somewhere else, save the output, delete lines from the file, and draw it with `@FILE`.
 
 ```bash
@@ -122,6 +122,21 @@ pyclishot -o pytest.png --cols 110 --head 6 --tail 3 "pytest --no-header -v test
 
 <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/pytest/pytest.png"
      width="100%" alt="The start and the end of a pytest run drawn by pyclishot, with a mark where lines are missing">
+
+### Long lines
+
+A line that is longer than the terminal is not cut in two: the window gets wider for it, up to 210 columns. This goes for the command too.
+
+```bash
+pyclishot -o grep.png 'git grep -n "^def " src/pyclishot/cli.py'
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/grep/grep.png"
+     width="100%" alt="The output of git grep drawn by pyclishot: two lines longer than 120 columns are whole, in a window as wide as the longest one">
+
+The command still runs in a terminal of 120 columns. A program that fits its output to the terminal, as `pytest` does with its rules and `ls` with its columns, prints it 120 columns wide, however wide the window gets.
+
+To fix the width, give `--cols N`: the command sees a terminal of `N` columns, the window is no wider, and a longer line goes on at the start of the next one.
 
 ### A light window
 
@@ -169,7 +184,7 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
-| `--cols N` | Width of the terminal, in columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Default: 120. |
+| `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--light` | Draw a light window: dark text on white. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
@@ -180,7 +195,7 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
 
 - It is run from the current directory by your shell, the one that `$SHELL` names (`sh` if there is none). Write it as you type it at your prompt, with its pipes and its `&&`.
 - That shell is not an interactive one: the aliases that yours loads for interactive use only are not there.
-- Its terminal is `--cols` columns wide and 50 lines high. Both what it prints normally and its error messages are recorded.
+- Its terminal is 120 columns wide, or as wide as `--cols` says, and 50 lines high. Both what it prints normally and its error messages are recorded.
 - It reads what you type. Where nobody types (in a script, in a pipeline, in CI), it reads the input of `pyclishot` instead: `echo y | pyclishot ...` answers a question, and at the end of that input a question gets no answer and does not block the script. A program that asks on the terminal and not on its input, as `ssh` and `sudo` do for a password, has no terminal to ask on there: it fails at once, as in any script that no terminal started. Its output still goes to a terminal, but a program that wants one for its input too refuses to start: `docker run -it` says `the input device is not a TTY`. Write `docker run -t` there.
 - Pagers are off (`PAGER`, `GIT_PAGER` and `MANPAGER` are set to `cat`), and `TERM` is set to `xterm-256color` when it is unset or `dumb`.
 - The recording stops when the command ends. A program that it left running in the background has one more second for what it still prints. Its terminal then closes, as when you close a terminal window: this ends the program, unless it was started to outlive its terminal (`nohup`, `setsid`).
@@ -199,7 +214,7 @@ The output is written to a screen as a terminal does it, and the picture shows t
 - **Boxes and trees.** The line-drawing character set that `pstree -G` and older programs switch to is drawn with the box characters of Unicode.
 - **Other escape sequences.** Window titles, hyperlinks and the rest are dropped.
 - **Docker layers.** In a saved output of `docker pull` or `docker push`, each layer keeps one line with its last status.
-- **Size.** The window is as wide as its longest line, and at least 60 columns wide. It is as tall as the output is long: “A smaller picture”, above, tells how to shorten it.
+- **Size.** The window is as wide as its longest line: at least 60 columns, and at most 210 unless `--cols` gives a wider terminal. It is as tall as the output is long: “A smaller picture”, above, tells how to shorten it.
 
 ## Limits
 

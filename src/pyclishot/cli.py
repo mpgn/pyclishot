@@ -20,6 +20,8 @@ from .theme import DARK, LIGHT
 
 MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time grow with the pixel count
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
+COLS = 120  # the width of the terminal that a command sees, unless --cols fixes another one
+WIDEST = 210  # without --cols, a line longer than the terminal widens the window instead of going on at the next line: up to this many columns
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 
@@ -79,9 +81,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--cols",
         type=positive(int, "integer", MAX_COLS),
-        default=120,
         metavar="N",
-        help="width of the terminal: the commands see it, and longer lines wrap (default: 120)",
+        help="fix the width of the terminal at N columns: the commands see it, and a longer line goes on at the next line "
+        f"(default: the commands see {COLS} columns, and a longer line widens the window instead, up to {WIDEST} columns)",
     )
     p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
     p.add_argument("--light", action="store_true", help="draw a light window: dark text on white")
@@ -266,9 +268,10 @@ def draw(argv: Sequence[str] | None) -> None:
             outputs.append(None if path is None else saved(Path(path).read_bytes()))  # bytes: text mode would turn the carriage returns into line feeds
         except OSError as e:
             fail(f"{where}cannot read {path}: {e.strerror}")
-    shown = [(command, record(command, args.cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)]
+    cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
+    shown = [(command, record(command, cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)]
 
-    lines = window(shown, args.highlight, args.cols, args.head, args.tail)
+    lines = window(shown, args.highlight, cols, args.head, args.tail, widest)
     theme = LIGHT if args.light else DARK
     if args.title is None:  # the first command, on one line and cut to the width of the window
         svg, width, height = build_svg(
