@@ -212,17 +212,34 @@ def test_commands_of_the_command_line_come_after_those_of_the_file(tmp_path, mon
     (tmp_path / "commands.txt").write_text("first\n@saved.txt\n")
     main(["-o", "shot.svg", "-t", "t", "more", "@saved.txt", "-f", "commands.txt"])  # wherever -f is written
     assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ more", "from the file"]
-    (tmp_path / "commands.txt").write_text("first\n")
-    main(["-o", "shot.svg", "-t", "t", "-f", "commands.txt", "@saved.txt", "last", "@saved.txt"])  # an @FILE may complete the last command of the file
-    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last", "from the file"]
+
+
+def test_commands_may_be_given_before_and_after_an_option(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_text("listed\n@saved.txt\n")
+    main(["first", "@saved.txt", "-o", "shot.svg", "second", "-t", "t", "@saved.txt", "-f", "commands.txt", "last", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == [
+        "t",
+        "❯ listed",
+        "from the file",
+        "❯ first",
+        "from the file",
+        "❯ second",
+        "from the file",
+        "❯ last",
+        "from the file",
+    ]
+    main(["-o", "shot.svg", "-t", "t", "--", "-v first", "@saved.txt"])  # after two dashes, a command may start with one
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ -v first", "from the file"]
 
 
 def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
     (tmp_path / "one.txt").write_text("first\n@saved.txt\n")
-    (tmp_path / "two.txt").write_text("second\n")
-    main(["-o", "shot.svg", "-t", "t", "-f", "one.txt", "--file", "two.txt", "@saved.txt", "last", "@saved.txt"])
+    (tmp_path / "two.txt").write_text("second\n@saved.txt\n")
+    main(["-o", "shot.svg", "-t", "t", "-f", "one.txt", "--file", "two.txt", "last", "@saved.txt"])
     assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ second", "from the file", "❯ last", "from the file"]
 
 
@@ -238,7 +255,7 @@ def test_a_file_of_commands_has_the_line_ends_of_any_system(tmp_path, monkeypatc
 def test_an_error_in_a_file_of_commands_names_the_file_and_the_line(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
-    (tmp_path / "commands.txt").write_text(f"# the output of a command, without its command\n\n{LEAVE_A_TRACE}\nsaved.txt\n")
+    (tmp_path / "commands.txt").write_text(f"# the output of a command, without its command\n\n{LEAVE_A_TRACE}\nsaved.txt\n", encoding="utf-8")
     with pytest.raises(SystemExit) as exit_info:
         main(["-o", "shot.svg", "-f", "commands.txt"])
     error = capsys.readouterr().err
@@ -247,10 +264,37 @@ def test_an_error_in_a_file_of_commands_names_the_file_and_the_line(tmp_path, mo
     assert "-f saved.txt" not in error  # the advice for a file given on the command line
 
 
+def test_a_line_that_the_system_cannot_encode_is_refused_with_its_place(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "commands.txt").write_text(f"{LEAVE_A_TRACE}\necho café\n", encoding="utf-8")
+    real = os.fsencode
+
+    def narrow(name):  # as where the encoding of the system has no "é": the shell could not be given the command
+        if isinstance(name, str) and "é" in name:
+            raise UnicodeEncodeError("ascii", name, name.index("é"), name.index("é") + 1, "ordinal not in range(128)")
+        return real(name)
+
+    monkeypatch.setattr(os, "fsencode", narrow)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "-f", "commands.txt"])
+    encoding = sys.getfilesystemencoding()
+    assert (
+        exit_info.value.code
+        == f"pyclishot: error: commands.txt, line 2: this system cannot be given a line with 'é': its encoding, {encoding}, has no such character"
+    )
+    assert not (tmp_path / "ran").exists()  # the command of the line before did not run
+
+
 @pytest.mark.parametrize(
-    "data", ["écho ❯ wörld\n@saved.txt\n".encode(), b"\xef\xbb\xbf" + "écho ❯ wörld\n@saved.txt\n".encode(), "écho ❯ wörld\r\n@saved.txt\r\n".encode("utf-16")]
+    "data",
+    [
+        "écho ❯ wörld\n@saved.txt\n".encode(),
+        b"\xef\xbb\xbf" + "écho ❯ wörld\n@saved.txt\n".encode(),
+        "écho ❯ wörld\r\n@saved.txt\r\n".encode("utf-16"),
+        "\ufeffécho ❯ wörld\n\ufeff@saved.txt\n\ufeff\n".encode(),  # files that start with the mark, put one after the other
+    ],
 )
-def test_encodings_of_a_file_of_commands(tmp_path, monkeypatch, data):
+def test_a_file_of_commands_is_read_in_utf_8_with_or_without_its_mark_and_in_utf_16(tmp_path, monkeypatch, data):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
     (tmp_path / "commands.txt").write_bytes(data)
@@ -391,9 +435,34 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
         (["-o", "x.png", "-f", "comments.txt"], 2, "comments.txt lists no command"),
         (["-o", "x.png", "-f", "commands.txt"], 2, "commands.txt, line 3: @more.txt must come right after the command whose output it holds"),
         (["-o", "x.png", "-f", "commands.txt", "-f", "comments.txt"], 2, "comments.txt lists no command"),
+        # an @FILE goes with a command of its own file, or of the command line when it is given there
+        (
+            ["-o", "x.png", "-f", "trace.txt", "-f", "output.txt"],
+            2,
+            "error: output.txt, line 2: @saved.txt must come right after the command whose output it holds",
+        ),
+        (["-o", "x.png", "-f", "trace.txt", "@saved.txt"], 2, "error: @saved.txt must come right after the command whose output it holds"),
+        (["-o", "x.png", "@saved.txt", "-f", "trace.txt"], 2, "error: @saved.txt must come right after the command whose output it holds"),
         (["-o", "x.png", "-f", "missing.txt", LEAVE_A_TRACE], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
-        (["-o", "x.png", "-f", "program.bin", LEAVE_A_TRACE], "pyclishot: error: cannot read the commands of program.bin: it is not a text file in UTF-8", ""),
-        (["-o", "x.png", "-f", "latin1.txt"], "pyclishot: error: cannot read the commands of latin1.txt: it is not a text file in UTF-8", ""),
+        (["-o", "x.png", "-f", "unread.txt"], "pyclishot: error: unread.txt, line 2: cannot read missing.txt: No such file or directory", ""),
+        (
+            ["-o", "x.png", "-f", "program.bin", LEAVE_A_TRACE],
+            "pyclishot: error: cannot read the commands of program.bin: it is not a text file in UTF-8, or in UTF-16 with its byte order mark",
+            "",
+        ),
+        (
+            ["-o", "x.png", "-f", "latin1.txt"],
+            "pyclishot: error: cannot read the commands of latin1.txt: it is not a text file in UTF-8, or in UTF-16 with its byte order mark",
+            "",
+        ),
+        (
+            ["-o", "x.png", "-f", "colors.ansi"],
+            (
+                "pyclishot: error: colors.ansi is not a file of commands: it has control characters, as a saved output has. "
+                "To draw it as the output of a command, write the command then @colors.ansi"
+            ),
+            "",
+        ),
         (["-o", "x.png", LEAVE_A_TRACE, "cmd", "@missing.txt"], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
         (["-o", "missing/x.png", LEAVE_A_TRACE], "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/x.svg")), ""),
         (
@@ -407,7 +476,11 @@ def test_errors_are_reported_without_a_traceback_and_before_anything_runs(tmp_pa
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("saved\n")
     (tmp_path / "comments.txt").write_text("# nothing to run\n\n")
-    (tmp_path / "commands.txt").write_text(f"{LEAVE_A_TRACE}\n@saved.txt\n@more.txt\n")
+    (tmp_path / "commands.txt").write_text(f"{LEAVE_A_TRACE}\n@saved.txt\n@more.txt\n", encoding="utf-8")
+    (tmp_path / "trace.txt").write_text(f"{LEAVE_A_TRACE}\n", encoding="utf-8")
+    (tmp_path / "output.txt").write_text(f"# an output with no command above it\n@saved.txt\n{LEAVE_A_TRACE}\n", encoding="utf-8")
+    (tmp_path / "unread.txt").write_text(f"{LEAVE_A_TRACE}\n@missing.txt\n", encoding="utf-8")
+    (tmp_path / "colors.ansi").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x1b[32mrenamed\x1b[0m a.txt => b.txt\n")  # a saved output, given with -f by mistake
     (tmp_path / "program.bin").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x7fELF\0\0\n")
     (tmp_path / "latin1.txt").write_bytes(LEAVE_A_TRACE.encode() + b"\necho caf\xe9\n")
     (tmp_path / "taken.svg").mkdir()

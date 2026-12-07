@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import math
 import os
+import re
 import shutil
 import signal
 import sys
@@ -20,6 +21,7 @@ from .theme import DARK, LIGHT
 MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time grow with the pixel count
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
+CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 
 USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
@@ -101,12 +103,13 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[tuple[str, str | None]]) -> list[tuple[str, str | None]]:
-    """Pair each command with the file given after it as @FILE, if any.
+def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[tuple[str, str | None]]) -> list[tuple[str, str | None, str]]:
+    """Pair each command with the file given after it as @FILE, if any: a block is the command, this file or None, and what starts an error about the file.
 
     An item comes with the place where a file of commands gives it, or None when the command line gives it: an error starts with that place.
+    The items are those of one file of commands, or those of the command line: an @FILE goes with a command of its own file.
     """
-    blocks: list[tuple[str, str | None]] = []
+    blocks: list[tuple[str, str | None, str]] = []
     for item, place in items:
         where = f"{place}: " if place else ""
         if item.startswith("@"):
@@ -114,12 +117,12 @@ def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[tuple[str, str
                 parser.error(f"{where}@ must be followed by a file name")
             if not blocks or blocks[-1][1] is not None:
                 parser.error(f"{where}{item} must come right after the command whose output it holds")
-            blocks[-1] = (blocks[-1][0], item[1:])
+            blocks[-1] = (blocks[-1][0], item[1:], where)
         elif os.path.isfile(item) and shutil.which(item) is None:
             advice = "" if place else f"; to run the commands that it lists, write -f {item}"  # a line of a file of commands is not the place for -f
             parser.error(f"{where}{item} is a file, not a command: to draw it as the output of a command, write the command then @{item}{advice}")
         else:
-            blocks.append((item, None))
+            blocks.append((item, None, ""))
     return blocks
 
 
@@ -138,8 +141,9 @@ def saved(data: bytes) -> str:
 def listed(path: str) -> list[tuple[str, str]]:
     """What the file of commands `path` lists, one item per line, each with its place ("FILE, line N"): a command, or the @FILE of the command above it.
 
-    The items are what the command line would hold. Blank lines are skipped, and so are the lines that start with #: a shell would not run them either.
-    These lines are run, not only drawn: a file that may not hold the text that its author wrote is refused, where a saved output is read as well as it can be.
+    The items are what the command line would hold, without the spaces around them. Blank lines are skipped, and so are the lines that start with #:
+    a shell would not run them either. These lines are run, not only drawn: a file that may not hold the text that its author wrote is refused, where
+    a saved output is read as well as it can be. A file with control characters is refused too: it is a saved output, given here by mistake.
     """
     try:
         data = Path(path).read_bytes()
@@ -150,9 +154,25 @@ def listed(path: str) -> list[tuple[str, str]]:
     except UnicodeDecodeError:  # Latin-1 for example: "café" would be run with another character in place of its "é"
         text = None
     if text is None or "\0" in text:  # a picture or a program has NUL characters
-        fail(f"cannot read the commands of {path}: it is not a text file in UTF-8")
+        fail(f"cannot read the commands of {path}: it is not a text file in UTF-8, or in UTF-16 with its byte order mark")
+    if CONTROL.search(text):  # the shell would run each line of it: a line with ">" empties a file
+        fail(
+            f"{path} is not a file of commands: it has control characters, as a saved output has. "
+            f"To draw it as the output of a command, write the command then @{path}"
+        )
+    items = []
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")  # the line ends of any system
-    return [(line.strip(), f"{path}, line {number}") for number, line in enumerate(lines, 1) if line.strip() and not line.strip().startswith("#")]
+    for number, line in enumerate(lines, 1):
+        item = line.strip().removeprefix("\ufeff").lstrip()  # the mark that starts a file, in a file that was put after another one
+        if not item or item.startswith("#"):
+            continue
+        place = f"{path}, line {number}"
+        try:
+            os.fsencode(item)
+        except UnicodeEncodeError as e:  # the command would not start, and nothing would say why
+            fail(f"{place}: this system cannot be given a line with {item[e.start]!r}: its encoding, {sys.getfilesystemencoding()}, has no such character")
+        items.append((item, place))
+    return items
 
 
 def fail(message: str) -> None:
@@ -211,17 +231,17 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 def draw(argv: Sequence[str] | None) -> None:
     parser = build_parser()
-    args = parser.parse_args(argv)
-    items: list[tuple[str, str | None]] = []
+    args = parser.parse_intermixed_args(argv)  # a command may come after an option as well as before it
+    sources: list[list[tuple[str, str | None]]] = []
     for path in args.file:  # the commands of the files come first, in the order of the files
         lines = listed(path)
         if not lines:
             parser.error(f"{path} lists no command")
-        items.extend(lines)
-    items.extend((item, None) for item in args.blocks)
-    if not items:
+        sources.append(lines)
+    sources.append([(item, None) for item in args.blocks])
+    blocks = [block for items in sources for block in parse_blocks(parser, items)]  # source by source: an @FILE does not reach a command of another file
+    if not blocks:
         parser.error("give a command, or a file of commands with -f")
-    blocks = parse_blocks(parser, items)
     out = Path(args.out)
     kind = out.suffix.lower()
     if kind not in (".png", ".svg"):
@@ -232,12 +252,12 @@ def draw(argv: Sequence[str] | None) -> None:
     for path in dict.fromkeys([svg_path, out]):
         writable(path)
     outputs: list[str | None] = []
-    for _, path in blocks:
+    for _, path, where in blocks:
         try:
             outputs.append(None if path is None else saved(Path(path).read_bytes()))  # bytes: text mode would turn the carriage returns into line feeds
         except OSError as e:
-            fail(f"cannot read {path}: {e.strerror}")
-    shown = [(command, record(command, args.cols) if output is None else output) for (command, _), output in zip(blocks, outputs, strict=True)]
+            fail(f"{where}cannot read {path}: {e.strerror}")
+    shown = [(command, record(command, args.cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)]
 
     lines = window(shown, args.highlight, args.cols, args.head, args.tail)
     theme = LIGHT if args.light else DARK

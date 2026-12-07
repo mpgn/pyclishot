@@ -99,12 +99,13 @@ pyclishot -o repo.png -f commands.txt
 
 This draws the same picture as `pyclishot -o repo.png "git status --short" "git log --oneline -3" "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt`:
 
-- A line is a command as you type it at your prompt, with no quotes around it. A command takes one line: it cannot go on at the next one.
-- A line that starts with `@` names the file that holds the output of the command above it. Like a name on the command line, it is looked for from the current directory.
+- A line is a command as you type it at your prompt, with no quotes around it. The spaces at its start and at its end are dropped. A command takes one line: it cannot go on at the next one.
+- A line that starts with `@` names the file that holds the output of the command above it, which is a command of the same file. Like a name on the command line, it is looked for from the current directory.
 - Blank lines and lines that start with `#` are skipped.
-- Commands that you also give on the command line come after those of the file.
+- Commands that you also give on the command line come after those of the file, wherever you write `-f`.
 - To read several files one after the other, give `-f` several times.
-- The file is a text in UTF-8. A file in another encoding is refused, and none of its commands runs.
+- The file is a text in UTF-8, or in UTF-16 with its byte order mark, as Windows PowerShell 5 writes it. A file in another encoding is refused, and none of its commands runs.
+- A file with control characters, such as the escape sequences of colors, is refused too: it is a saved output, which goes after its command as `@FILE`. With `-f`, each of its lines would be run as a command.
 
 ### A smaller picture
 
