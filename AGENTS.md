@@ -1,0 +1,65 @@
+# Notes for coding agents
+
+Read this before you change the code or open a pull request. It says how the project is checked and what a change must bring with it.
+
+## The project
+
+`pyclishot` runs a command, records what it prints, and draws it in a terminal window: an SVG, then a PNG. The steps are one module each, in `src/pyclishot/`:
+
+| Module | What it does |
+| --- | --- |
+| `cli.py` | The command line: options, saved outputs (`@FILE`), the files that are written. |
+| `run.py` | Runs a command in a pseudo-terminal (a pipe on Windows) and records its output. |
+| `terminal.py` | Replays the recorded bytes on an emulated screen and gives the colored lines. |
+| `svg.py` | Draws the window as an SVG document. |
+| `theme.py` | Colors and geometry: the `DARK` and `LIGHT` themes. |
+| `glyphs.py` | How many columns a character takes, and whether the bundled font draws it. |
+| `render.py` | Turns the SVG into a PNG with resvg and the bundled DejaVu Sans Mono fonts. |
+
+## Check your change
+
+CI runs these on Linux, macOS and Windows, with Python 3.10 to 3.15. Run them before you push:
+
+```bash
+uv sync
+uv run ruff format        # CI fails on a file that this command would change
+uv run ruff check
+uv run pytest
+```
+
+- Lines are up to 160 characters long, and every file ends with a newline. `ruff format` does both.
+- The code must run on Python 3.10: no syntax or library feature that came later.
+- Windows has no pseudo-terminal and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py` and `tests/test_run.py` guard what only POSIX has: a test file must still be collected on Windows.
+- The tests set `SHELL=/bin/sh`: write the commands of a test for `sh`.
+
+## The pictures must not move by accident
+
+Each folder of `examples/` holds a saved output and the picture drawn from it. `test_examples_are_reproduced` draws them again: the SVG must be the same byte for byte, the PNG the same within a tolerance.
+
+- A change that is not meant to alter the drawing leaves `examples/` as it is. If a test of the examples fails, the default output changed: fix the code, not the example.
+- When the drawing is meant to change, draw the examples again with the commands of `examples/README.md`, look at each new picture, and commit them with the change.
+- Draw `examples/unicode` again only on a machine that has fonts for emoji, Japanese and Korean: each machine draws these characters with its own fonts.
+- The `.ansi` files are raw captures. Do not edit them or change their line endings.
+
+## What a new option brings with it
+
+An option is done when all of this is in the same pull request:
+
+1. The argument in `build_parser`, with a help text, and the option in `USAGE`.
+2. A row in the options table of `README.md` that says what the user will see, not only the name of the feature.
+3. A sentence in the docstring of each function that gets a new parameter, if the parameter changes what the function returns.
+4. Tests of what the user gets: the files written, the pixels, the text shown. If the option changes the drawing, test it with `--light` too and at the default scale.
+5. If the option changes the drawing, an example: the picture in `examples/`, its command in `examples/README.md`, and its entry in `test_examples_are_reproduced`.
+
+## Style
+
+- Comments and docstrings are in plain English and say why, not what the next line does.
+- A test is named after the behavior it checks, as a sentence: `test_light_draws_the_same_window_with_dark_text_on_white`.
+- A test that compares two outputs must fail when they differ: try it once with the wrong value.
+- Functions of `src/` have type hints.
+
+## Limits
+
+- `pyclishot` has one runtime dependency, `resvg-py`. Do not add another without the agreement of the maintainer: open an issue first.
+- Do not change the version, the tags or the workflows in a pull request. The maintainer makes the releases.
+- In the description of a pull request, say what the diff contains and which checks you ran. Do not announce a change that is not in the diff.
