@@ -21,11 +21,12 @@ MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time 
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] COMMAND [@FILE] [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] [-f FILE] [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
   pyclishot -o scan.png -t "nmap - lab" "nmap -sV 10.0.0.5" @scan.txt
+  pyclishot -o demo.png -f commands.txt
 """
 
 
@@ -53,6 +54,13 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("-o", "--out", required=True, metavar="FILE", help="output PNG, an SVG is written next to it (with a .svg name, only the SVG is written)")
+    p.add_argument(
+        "-f",
+        "--file",
+        metavar="FILE",
+        help="read the commands from FILE, one per line and with no quotes around them, as if each line were given here: "
+        "a line may be @FILE, blank lines and lines that start with # are skipped",
+    )
     p.add_argument("-t", "--title", help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command)')
     p.add_argument(
         "-H",
@@ -83,9 +91,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
         "blocks",
-        nargs="+",
+        nargs="*",
         metavar="COMMAND [@FILE]",
-        help="a command, run by your shell and drawn with what it prints; with @FILE after it, the command is not run and FILE holds its output",
+        help="a command, run by your shell and drawn with what it prints. To draw an output that you saved in a file, without running the command, "
+        'write @FILE after the command: "nmap -sV host" @scan.txt. Give at least one command, here or in the file of -f',
     )
     return p
 
@@ -101,19 +110,40 @@ def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[str]) -> list[
                 parser.error(f"{item} must come right after the command whose output it holds")
             blocks[-1] = (blocks[-1][0], item[1:])
         elif os.path.isfile(item) and shutil.which(item) is None:
-            parser.error(f"{item} is a file, not a command: to draw it as the output of a command, write the command then @{item}")
+            parser.error(
+                f"{item} is a file, not a command: to draw it as the output of a command, write the command then @{item}; "
+                f"to run the commands that it lists, write -f {item}"
+            )
         else:
             blocks.append((item, None))
     return blocks
 
 
+def decoded(data: bytes) -> str:
+    """The text that a file holds."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):  # UTF-16, as written by a redirection in Windows PowerShell 5
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")
+
+
 def saved(data: bytes) -> str:
     """The text of an output that was saved in a file."""
-    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):  # UTF-16, as written by a redirection in Windows PowerShell 5
-        text = data.decode("utf-16", errors="replace")
-    else:
-        text = data.decode("utf-8-sig", errors="replace")
-    return text.removeprefix("^@")  # the NUL that a capture of `docker run -it` starts with, as the terminal echoed it
+    return decoded(data).removeprefix("^@")  # the NUL that a capture of `docker run -it` starts with, as the terminal echoed it
+
+
+def listed(path: str) -> list[str]:
+    """What the file of commands `path` lists, one item per line: a command, or the @FILE of the command above it.
+
+    The items are what the command line would hold. Blank lines are skipped, and so are the lines that start with #: a shell would not run them either.
+    """
+    try:
+        text = decoded(Path(path).read_bytes())
+    except OSError as e:
+        fail(f"cannot read {path}: {e.strerror}")
+    if "\0" in text:  # a picture, a program: its lines must not be run
+        fail(f"cannot read the commands of {path}: it is not a text file")
+    lines = [line.strip() for line in text.split("\n")]
+    return [line for line in lines if line and not line.startswith("#")]
 
 
 def fail(message: str) -> None:
@@ -173,7 +203,10 @@ def main(argv: Sequence[str] | None = None) -> None:
 def draw(argv: Sequence[str] | None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    blocks = parse_blocks(parser, args.blocks)
+    items = [*([] if args.file is None else listed(args.file)), *args.blocks]  # the commands of the file come first
+    if not items:
+        parser.error("give a command, or a file of commands with -f" if args.file is None else f"{args.file} lists no command")
+    blocks = parse_blocks(parser, items)
     out = Path(args.out)
     kind = out.suffix.lower()
     if kind not in (".png", ".svg"):

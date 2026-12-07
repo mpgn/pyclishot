@@ -80,6 +80,30 @@ Most programs turn their colors off when their output goes to a file. To save an
 
 To shorten a long output, delete lines from the file and leave a line that holds only `…` where you cut: it is drawn dimmed.
 
+### Commands from a file
+
+When the commands are many or long, write them in a file, one per line, and give the file with `-f`:
+
+```text
+# commands.txt
+git status --short
+git log --oneline -3
+
+docker pull ghcr.io/pennyw0rth/netexec
+@pull.txt
+```
+
+```bash
+pyclishot -o repo.png -f commands.txt
+```
+
+This draws the same picture as `pyclishot -o repo.png "git status --short" "git log --oneline -3" "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt`:
+
+- A line is a command as you type it at your prompt, with no quotes around it.
+- A line that starts with `@` names the file that holds the output of the command above it. Like a name on the command line, it is looked for from the current directory.
+- Blank lines and lines that start with `#` are skipped.
+- Commands that you also give on the command line come after those of the file.
+
 ### A smaller picture
 
 The picture shows all that the command printed, so a long output makes a tall picture. To get a smaller one:
@@ -124,6 +148,7 @@ The handle is always whole. When it does not fit next to a title that you gave w
 | Option | Effect |
 | --- | --- |
 | `-o FILE`, `--out FILE` | The PNG to write. An SVG with the same name is written next to it. If `FILE` ends in `.svg`, only the SVG is written. |
+| `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. |
 | `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. |
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |

@@ -8,7 +8,7 @@ Read this before you change the code or open a pull request. It says how the pro
 
 | Module | What it does |
 | --- | --- |
-| `cli.py` | The command line: options, saved outputs (`@FILE`), the files that are written. |
+| `cli.py` | The command line: options, saved outputs (`@FILE`), files of commands (`-f FILE`), the files that are written. |
 | `run.py` | Runs a command in a pseudo-terminal (a pipe on Windows) and records its output. |
 | `terminal.py` | Replays the recorded bytes on an emulated screen and gives the colored lines. |
 | `svg.py` | Draws the window as an SVG document. |

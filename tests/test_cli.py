@@ -187,6 +187,47 @@ def test_a_command_with_a_saved_output_is_not_run(tmp_path, monkeypatch):
     assert (tmp_path / "ran").exists()
 
 
+def test_commands_listed_in_a_file_are_drawn_as_if_each_line_were_given_on_the_command_line(tmp_path, capfd):
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    items = ["first", f"@{tmp_path / 'saved.txt'}", f'{PYTHON} -c "print(6 * 7)"', "last", f"@{tmp_path / 'saved.txt'}"]
+    (tmp_path / "commands.txt").write_text("\n".join(items) + "\n", encoding="utf-8")
+    main(["-o", str(tmp_path / "given.svg"), *WIDE, *items])
+    main(["-o", str(tmp_path / "listed.svg"), *WIDE, "-f", str(tmp_path / "commands.txt")])
+    assert (tmp_path / "listed.svg").read_bytes() == (tmp_path / "given.svg").read_bytes()
+    assert shown(tmp_path / "listed.svg")[:3] == ["first", "❯ first", "from the file"]  # the title is the first command of the file
+    assert capfd.readouterr().out.split() == ["42", str(tmp_path / "given.svg"), "42", str(tmp_path / "listed.svg")]  # the command of the file ran
+
+
+def test_a_file_of_commands_skips_blank_lines_and_comments(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_bytes(b"# what the picture shows\r\n\r\n  first  \r\n@saved.txt\r\n\t# not this one\r\n   \r\nlast # one\r\n@saved.txt")
+    main(["-o", "shot.svg", "--file", "commands.txt", "-t", "t"])
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last # one", "from the file"]
+
+
+def test_commands_of_the_command_line_come_after_those_of_the_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_text("first\n@saved.txt\n")
+    main(["-o", "shot.svg", "-t", "t", "more", "@saved.txt", "-f", "commands.txt"])  # wherever -f is written
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ more", "from the file"]
+    (tmp_path / "commands.txt").write_text("first\n")
+    main(["-o", "shot.svg", "-t", "t", "-f", "commands.txt", "@saved.txt", "last", "@saved.txt"])  # an @FILE may complete the last command of the file
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last", "from the file"]
+
+
+@pytest.mark.parametrize(
+    "data", ["écho ❯ wörld\n@saved.txt\n".encode(), b"\xef\xbb\xbf" + "écho ❯ wörld\n@saved.txt\n".encode(), "écho ❯ wörld\r\n@saved.txt\r\n".encode("utf-16")]
+)
+def test_encodings_of_a_file_of_commands(tmp_path, monkeypatch, data):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_bytes(data)
+    main(["-o", "shot.svg", "-f", "commands.txt"])
+    assert shown(tmp_path / "shot.svg") == ["écho ❯ wörld", "❯ écho ❯ wörld", "from the file"]
+
+
 def test_a_line_that_a_command_draws_again_shows_its_last_state(tmp_path):
     script = tmp_path / "progress.py"
     script.write_text('print("step 1\\nworking 10%\\rworking 50%\\rdone       \\n\\x1b[2A\\x1b[2Kstep one\\n")\n')
@@ -311,8 +352,16 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
         (
             ["-o", "x.png", LEAVE_A_TRACE, "saved.txt"],
             2,
-            "saved.txt is a file, not a command: to draw it as the output of a command, write the command then @saved.txt",
+            (
+                "saved.txt is a file, not a command: to draw it as the output of a command, write the command then @saved.txt; "
+                "to run the commands that it lists, write -f saved.txt"
+            ),
         ),
+        (["-o", "x.png"], 2, "give a command, or a file of commands with -f"),
+        (["-o", "x.png", "-f", "comments.txt"], 2, "comments.txt lists no command"),
+        (["-o", "x.png", "-f", "commands.txt"], 2, "@more.txt must come right after the command whose output it holds"),
+        (["-o", "x.png", "-f", "missing.txt", LEAVE_A_TRACE], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
+        (["-o", "x.png", "-f", "program.bin", LEAVE_A_TRACE], "pyclishot: error: cannot read the commands of program.bin: it is not a text file", ""),
         (["-o", "x.png", LEAVE_A_TRACE, "cmd", "@missing.txt"], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
         (["-o", "missing/x.png", LEAVE_A_TRACE], "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/x.svg")), ""),
         (
@@ -325,6 +374,9 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
 def test_errors_are_reported_without_a_traceback_and_before_anything_runs(tmp_path, monkeypatch, capsys, args, code, message):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("saved\n")
+    (tmp_path / "comments.txt").write_text("# nothing to run\n\n")
+    (tmp_path / "commands.txt").write_text(f"{LEAVE_A_TRACE}\n@saved.txt\n@more.txt\n")
+    (tmp_path / "program.bin").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x7fELF\0\0\n")
     (tmp_path / "taken.svg").mkdir()
     (tmp_path / "photo.png").mkdir()
     with pytest.raises(SystemExit) as exit_info:
