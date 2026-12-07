@@ -38,7 +38,8 @@ Each folder of `examples/` holds a saved output and the picture drawn from it. `
 
 - A change that is not meant to alter the drawing leaves `examples/` as it is. If a test of the examples fails, the default output changed: fix the code, not the example.
 - When the drawing is meant to change, draw the examples again with the commands of `examples/README.md`, look at each new picture, and commit them with the change.
-- Draw `examples/unicode` again only on a machine that has fonts for emoji, Japanese and Korean: each machine draws these characters with its own fonts.
+- `examples/cover` is the picture at the top of the README: four of these windows on one canvas, put there by `examples/cover/cover.py`. When the drawing changes, run the script again: `test_the_cover_of_the_readme_is_reproduced` fails until the cover is the new one.
+- Draw `examples/unicode` and the cover again only on a machine that has fonts for emoji, Japanese and Korean: each machine draws these characters with its own fonts.
 - The `.ansi` files are raw captures. Do not edit them or change their line endings.
 
 ## What a new option brings with it

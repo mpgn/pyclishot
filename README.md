@@ -7,16 +7,11 @@ Clean screenshots of real terminal output, in one command.
 It is made mainly for social posts: the picture that you attach to a post on X, LinkedIn or Mastodon. It fits a README, a blog article or slides as well.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git.png"
-       width="52%" alt="The output of git log drawn by pyclishot">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/unicode/unicode.png"
-       width="46%" alt="A build log with emoji, accents, Japanese and Korean drawn by pyclishot">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/cover/cover.png"
+       width="100%" alt="Four terminal windows drawn by pyclishot, one over the other: git grep in the terminal of Ubuntu, a build log with emoji in a light Kali window, pytest in PowerShell and, at the front, git log in the window that pyclishot draws by default">
 </p>
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-light.png"
-       width="52%" alt="The same output of git log drawn by pyclishot in a light window">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/unicode/unicode-light.png"
-       width="46%" alt="The same build log drawn by pyclishot in a light window">
+  <sub>Each window is a picture of <code>pyclishot</code>. A <a href="https://github.com/mpgn/pyclishot/blob/main/examples/cover/cover.py">script of the examples</a> puts the four on one canvas.</sub>
 </p>
 
 ## Why pyclishot
@@ -44,7 +39,10 @@ There is nothing else to install. `pyclishot` does not use a browser, and its fo
 pyclishot -o git.png "git log --oneline --graph -8"
 ```
 
-This runs `git log` and writes two files: `git.png`, the first picture of this page, and `git.svg`.
+This runs `git log` and writes two files: `git.png`, the picture below, and `git.svg`.
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git.png"
+     width="70%" alt="The output of git log drawn by pyclishot">
 
 The command runs in a terminal of its own, so it prints its colors as it does on your screen. You see its output while it runs. If it asks a question you can answer, and Ctrl-C stops the command, not `pyclishot`: the picture shows what was printed until then.
 
@@ -140,13 +138,23 @@ To fix the width, give `--cols N`: the command sees a terminal of `N` columns, t
 
 ### A light window
 
-For a page or a slide with a light background, `--light` draws the same window with dark text on white, as in the second row of pictures at the top of this page:
+For a page or a slide with a light background, `--light` draws the same window with dark text on white:
 
 ```bash
 pyclishot -o git-light.png --light "git log --oneline --graph -8"
 ```
 
-Programs choose their colors for a dark screen. In a light window, a color that is too pale to be read on white is drawn darker, with the same hue.
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-light.png"
+     width="70%" alt="The same output of git log drawn by pyclishot in a light window">
+
+Programs choose their colors for a dark screen. In a light window, a color that is too pale to be read on white is drawn darker, with the same hue. Here is one build log in a dark window, then in a light one:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/unicode/unicode.png"
+       width="49%" alt="A build log with emoji, accents, Japanese and Korean drawn by pyclishot">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/unicode/unicode-light.png"
+       width="49%" alt="The same build log drawn by pyclishot in a light window">
+</p>
 
 ### The window of another terminal
 

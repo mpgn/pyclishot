@@ -33,3 +33,13 @@ pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
     "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt \
     "docker run --rm -it -v nxc:/root/.nxc ghcr.io/pennyw0rth/netexec" @run.ansi
 ```
+
+## The cover
+
+`cover/cover.png` is the picture at the top of the main README: four of these outputs one over the other, each in the window of another terminal, and the name of the tool next to them. `pyclishot` draws one window in a picture: a script draws the four with it, then puts them on one canvas. Run it from the root of the checkout:
+
+```bash
+uv run python examples/cover/cover.py
+```
+
+It writes `cover.svg` and `cover.png` in its folder. The options of each window are at the top of the script. Like the pictures of `unicode`, the cover has emoji and Asian characters that are drawn with fonts of your system.

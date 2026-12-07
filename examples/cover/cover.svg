@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1415" height="798" viewBox="0 0 1415 798" font-family="'DejaVu Sans Mono',monospace">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070b"/><stop offset="1" stop-color="#120b24"/></linearGradient>
+</defs>
+<rect width="1415" height="798" fill="url(#bg)"/>
+<g transform="translate(20 20)">
+<g fill="none" stroke="#e95420" stroke-width="2">
+<rect x="53" y="63" width="733" height="320" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="737" height="324" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="741" height="328" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="745" height="332" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="749" height="336" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="753" height="340" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="757" height="344" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="761" height="348" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="765" height="352" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="769" height="356" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="773" height="360" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="777" height="364" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="781" height="368" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="785" height="372" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="789" height="376" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="793" height="380" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="797" height="384" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="801" height="388" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="805" height="392" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="809" height="396" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="813" height="400" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="817" height="404" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="821" height="408" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="751" height="338" rx="12" fill="#300a24"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h727a12,12 0 0 1 12,12v22z" fill="#2e2e2e"/>
+<line x1="44" y1="78" x2="795" y2="78" stroke="#1d1d1d"/>
+<rect x="44" y="44" width="751" height="338" rx="12" fill="none" stroke="#262626" stroke-width="1"/>
+<circle cx="721" cy="61.0" r="9" fill="#4b4b4b"/>
+<circle cx="747" cy="61.0" r="9" fill="#4b4b4b"/>
+<circle cx="773" cy="61.0" r="9" fill="#e95420"/>
+<g fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round">
+<path d="M718,64.0h6"/>
+<rect x="744" y="58.0" width="6" height="6"/>
+<path d="M770,58.0l6,6M776,58.0l-6,6" stroke="#ffffff"/>
+</g>
+<text x="366.82" y="65.5" font-size="12.5" fill="#e8e8e8" font-weight="bold">user@ubuntu: ~</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#8ae234" font-weight="bold">user@ubuntu</tspan><tspan fill="#ffffff">:</tspan><tspan fill="#729fcf" font-weight="bold">~</tspan><tspan fill="#ffffff">$ git grep -n &quot;^def &quot; src/pyclishot/cli.py</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#a59ca3">…</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">137</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">decoded(data: bytes, errors: str = &quot;replace&quot;) -&gt; str:</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">144</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">saved(data: bytes) -&gt; str:</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">149</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">listed(path: str) -&gt; list[tuple[str, str]]:</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">186</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">fail(message: str) -&gt; None:</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">190</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">say(line: str = &quot;&quot;) -&gt; None:</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">196</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">warn(line: str) -&gt; None:</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">207</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">record(command: str, cols: int) -&gt; str:</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">220</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">writable(path: Path) -&gt; None:</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">230</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">main(argv: Sequence[str] | None = None) -&gt; None:</tspan></text>
+<text x="74" y="358" font-size="14" xml:space="preserve"><tspan fill="#ffffff">src/pyclishot/cli.py</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#ffffff">240</tspan><tspan fill="#34e2e2">:</tspan><tspan fill="#f03a3a" font-weight="bold">def </tspan><tspan fill="#ffffff">draw(argv: Sequence[str] | None) -&gt; None:</tspan></text>
+</g>
+<g transform="translate(170 138)">
+<g fill="none" stroke="#367bf0" stroke-width="2">
+<rect x="53" y="63" width="548" height="276" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="552" height="280" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="556" height="284" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="560" height="288" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="564" height="292" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="568" height="296" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="572" height="300" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="576" height="304" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="580" height="308" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="584" height="312" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="588" height="316" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="592" height="320" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="596" height="324" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="600" height="328" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="604" height="332" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="608" height="336" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="612" height="340" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="616" height="344" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="620" height="348" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="624" height="352" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="628" height="356" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="632" height="360" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="636" height="364" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="566" height="294" rx="12" fill="#ffffff"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h542a12,12 0 0 1 12,12v22z" fill="#eff0f2"/>
+<line x1="44" y1="78" x2="610" y2="78" stroke="#dcdfe5"/>
+<rect x="44" y="44" width="566" height="294" rx="12" fill="none" stroke="#c9cdd6" stroke-width="1"/>
+<g fill="none" stroke="#565b66" stroke-width="1.1" stroke-linecap="round">
+<path d="M524,61.0h10"/>
+<rect x="552" y="56.0" width="10" height="10"/>
+<path d="M580,56.0l10,10M590,56.0l-10,10"/>
+</g>
+<text x="146.4" y="65.5" font-size="12.5" fill="#565b66"><tspan x="146.4" fill="#565b66">Unicode support - </tspan><tspan x="281.85" fill="#1774a7">emoji, accents, </tspan><tspan x="402.25" fill="#1774a7">日</tspan><tspan x="417.3" fill="#1774a7">本</tspan><tspan x="432.35" fill="#1774a7">語</tspan><tspan x="447.4" fill="#1774a7">, </tspan><tspan x="462.45" fill="#1774a7">한</tspan><tspan x="477.5" fill="#1774a7">국</tspan><tspan x="492.55" fill="#1774a7">어</tspan></text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#368375">┌──(</tspan><tspan fill="#2670ef" font-weight="bold">kali  kali</tspan><tspan fill="#368375">)-[</tspan><tspan fill="#23252e" font-weight="bold">~</tspan><tspan fill="#368375">]</tspan></text>
+<circle cx="149.85" cy="111" r="6.1" fill="none" stroke="#2670ef" stroke-width="1.5"/><text x="149.85" y="114" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#2670ef">K</text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#368375">└─</tspan><tspan fill="#2670ef" font-weight="bold">$</tspan><tspan fill="#23252e"> </tspan><tspan fill="#368375">./build-docs.sh</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">📦</tspan><tspan x="90.86" fill="#23252e"> Installing dependencies… </tspan><tspan x="309.98" fill="#368375">done</tspan><tspan x="343.7" fill="#23252e"> </tspan><tspan x="352.12" fill="#6b707c">in 1.2s</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">🌍</tspan><tspan x="90.86" fill="#23252e"> Building the docs in </tspan><tspan x="276.27" fill="#23252e" font-weight="bold">5 languages</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">  </tspan><tspan x="90.86" fill="#23252e">✅</tspan><tspan x="107.71" fill="#23252e"> English    </tspan><tspan x="208.85" fill="#6b707c">142 pages</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">  </tspan><tspan x="90.86" fill="#23252e">✅</tspan><tspan x="107.71" fill="#23252e"> Français   </tspan><tspan x="208.85" fill="#6b707c">142 pages</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">  </tspan><tspan x="90.86" fill="#23252e">✅</tspan><tspan x="107.71" fill="#23252e"> Español    </tspan><tspan x="208.85" fill="#6b707c">139 pages</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">  </tspan><tspan x="90.86" fill="#23252e">✅</tspan><tspan x="107.71" fill="#23252e"> </tspan><tspan x="116.14" fill="#23252e">日</tspan><tspan x="133.0" fill="#23252e">本</tspan><tspan x="149.85" fill="#23252e">語</tspan><tspan x="166.71" fill="#23252e">     </tspan><tspan x="208.85" fill="#6b707c">127 pages</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">  </tspan><tspan x="90.86" fill="#23252e">✅</tspan><tspan x="107.71" fill="#23252e"> </tspan><tspan x="116.14" fill="#23252e">한</tspan><tspan x="133.0" fill="#23252e">국</tspan><tspan x="149.85" fill="#23252e">어</tspan><tspan x="166.71" fill="#23252e">     </tspan><tspan x="208.85" fill="#6b707c">118 pages</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan x="74.0" fill="#23252e">🚀</tspan><tspan x="90.86" fill="#23252e"> </tspan><tspan x="99.28" fill="#368375" font-weight="bold">Deployed</tspan><tspan x="166.71" fill="#23252e"> to </tspan><tspan x="200.42" fill="#2670ef">https://docs.example.org</tspan><tspan x="402.69" fill="#23252e"> </tspan><tspan x="411.12" fill="#6b707c">in 8.4s</tspan></text>
+</g>
+<g transform="translate(320 256)">
+<g fill="none" stroke="#3b78ff" stroke-width="2">
+<rect x="53" y="63" width="969" height="298" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="973" height="302" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="977" height="306" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="981" height="310" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="985" height="314" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="989" height="318" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="993" height="322" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="997" height="326" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="1001" height="330" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="1005" height="334" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="1009" height="338" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="1013" height="342" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="1017" height="346" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="1021" height="350" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="1025" height="354" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="1029" height="358" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="1033" height="362" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="1037" height="366" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="1041" height="370" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="1045" height="374" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="1049" height="378" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="1053" height="382" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="1057" height="386" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="987" height="316" rx="12" fill="#0c0c0c"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h963a12,12 0 0 1 12,12v22z" fill="#1f1f1f"/>
+<line x1="44" y1="78" x2="1031" y2="78" stroke="#2b2b2b"/>
+<rect x="44" y="44" width="987" height="316" rx="12" fill="none" stroke="#333333" stroke-width="1"/>
+<g fill="none" stroke="#a8a8a8" stroke-width="1.1" stroke-linecap="round">
+<path d="M913,61.0h10"/>
+<rect x="957" y="56.0" width="10" height="10"/>
+<path d="M1001,56.0l10,10M1011,56.0l-10,10"/>
+</g>
+<text x="74" y="65.5" font-size="12.5" fill="#a8a8a8">Windows PowerShell</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#cccccc">PS C:\&gt; </tspan><tspan fill="#f9f1a5">pytest</tspan><tspan fill="#cccccc"> </tspan><tspan fill="#797979">--no-header</tspan><tspan fill="#cccccc"> </tspan><tspan fill="#797979">-v</tspan><tspan fill="#cccccc"> tests/test_svg.py</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#cccccc" font-weight="bold">============================================ test session starts =============================================</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#cccccc" font-weight="bold">collected 10 items</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#cccccc">tests/test_svg.py::test_window_is_at_least_60_columns_wide </tspan><tspan fill="#16c60c">PASSED                                      [ 10%]</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#cccccc">tests/test_svg.py::test_window_grows_with_the_text </tspan><tspan fill="#16c60c">PASSED                                              [ 20%]</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#cccccc">tests/test_svg.py::test_window_grows_with_a_long_title </tspan><tspan fill="#16c60c">PASSED                                          [ 30%]</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#797979">…</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#cccccc">tests/test_svg.py::test_title_with_a_character_that_the_font_lacks </tspan><tspan fill="#16c60c">PASSED                              [100%]</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#16c60c">============================================= </tspan><tspan fill="#16c60c" font-weight="bold">10 passed</tspan><tspan fill="#16c60c"> in 0.08s =============================================</tspan></text>
+</g>
+<g transform="translate(470 374)">
+<g fill="none" stroke="#8957e5" stroke-width="2">
+<rect x="53" y="63" width="716" height="298" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="720" height="302" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="724" height="306" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="728" height="310" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="732" height="314" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="736" height="318" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="740" height="322" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="744" height="326" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="748" height="330" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="752" height="334" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="756" height="338" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="760" height="342" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="764" height="346" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="768" height="350" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="772" height="354" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="776" height="358" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="780" height="362" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="784" height="366" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="788" height="370" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="792" height="374" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="796" height="378" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="800" height="382" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="804" height="386" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="734" height="316" rx="12" fill="#0d1117"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="78" x2="778" y2="78" stroke="#21262d"/>
+<rect x="44" y="44" width="734" height="316" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="61.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="61.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="61.0" r="6" fill="#56d364"/>
+<text x="134" y="65.5" font-size="12.5" fill="#8b949e">git log --oneline --graph -8</text>
+<text x="680.27" y="65.5" font-size="12.5" fill="#8b949e" xml:space="preserve">@mpgn_x64</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">git log --oneline --graph -8</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">*   </tspan><tspan fill="#e3b341">f271609f (</tspan><tspan fill="#39c5cf" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#56d364" font-weight="bold">main</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#56d364">\</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">1ec78dd8</tspan><tspan fill="#c9d1d9"> Add LDAP discovery</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">a20e0be1 (</tspan><tspan fill="#56d364" font-weight="bold">wds-mdt-pure-python-wim</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Add DOWNLOAD_WIM option to wds_mdt</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">cae8df15</tspan><tspan fill="#c9d1d9"> Add nxc.helpers.klist to the PyInstaller hidden imports</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">61bb76a9</tspan><tspan fill="#c9d1d9"> Replace pybit7z with wim-nxc in wds_mdt</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">3e465418</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> *   </tspan><tspan fill="#e3b341">f4b35d58</tspan><tspan fill="#c9d1d9"> Merge branch &#x27;main&#x27; into feat/wds_mdt</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">|</tspan><tspan fill="#58a6ff">\</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#58a6ff">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">85b64146</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
+</g>
+<text x="1083" y="202" font-size="60" font-weight="bold" text-anchor="middle" xml:space="preserve"><tspan fill="#56d364">❯</tspan><tspan fill="#e6edf3"> pyclishot</tspan></text>
+</svg>

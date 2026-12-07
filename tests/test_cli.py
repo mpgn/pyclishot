@@ -1,5 +1,6 @@
 """The command line, end to end."""
 
+import importlib.util
 import os
 import re
 import signal
@@ -73,6 +74,18 @@ def test_examples_are_reproduced(tmp_path, capsys, name, args):
         # the rasterizer may round differently from one platform to another: compare with a tolerance
         # the transparency too, which a picture without background has
         assert name in SYSTEM_FONTS or max(ImageStat.Stat(ImageChops.difference(png.convert("RGBA"), expected.convert("RGBA"))).mean) < 1
+
+
+def test_the_cover_of_the_readme_is_reproduced(tmp_path, capsys):
+    spec = importlib.util.spec_from_file_location("cover", EXAMPLES / "cover/cover.py")  # a script of the examples, which is not in the package
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    svg, png = script.write(tmp_path)
+    # its windows are the ones that the command line draws: the cover changes when the drawing does
+    assert svg.read_bytes() == (EXAMPLES / "cover/cover.svg").read_bytes()
+    with Image.open(png) as drawn, Image.open(EXAMPLES / "cover/cover.png") as expected:
+        assert drawn.size == expected.size  # the pixels are not compared: one of its windows has emoji, which each machine draws with its own fonts
+    assert capsys.readouterr().out == ""  # the command line draws the four windows without a word
 
 
 def test_png_shows_the_window_and_its_text(tmp_path):
