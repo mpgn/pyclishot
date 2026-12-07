@@ -111,11 +111,17 @@ def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path,
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--no-background", *options, *GIT])
     with Image.open(out) as png:
-        assert png.size == (scale * (822 - 2 * 44 + 2), scale * (404 - 2 * 44 + 2))
+        assert png.size == (scale * (822 - 2 * 44 + 1), scale * (404 - 2 * 44 + 1))
         rgba = png.convert("RGBA")
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert rgba.getpixel((rgba.width - 1, rgba.height - 1))[3] == 0
-    assert any(rgba.getpixel((rgba.width // 2, y))[3] > 0 for y in range(scale))  # the border, at the edge of the picture
+    # the picture ends with the border of the window, on each side: no empty row of pixels around it
+    edges = [
+        rgba.getpixel(place) for place in ((rgba.width // 2, 0), (rgba.width // 2, rgba.height - 1), (0, rgba.height // 2), (rgba.width - 1, rgba.height // 2))
+    ]
+    assert all(
+        close_to(pixel[:3], theme.border) and pixel[3] >= 200 for pixel in edges
+    )  # at scale 1, the rasterizer leaves the first row a little short of opaque
     assert close_to(rgba.getpixel((400 * scale, 250 * scale))[:3], theme.window, 4)
     assert rgba.getpixel((400 * scale, 250 * scale))[3] == 255
     assert close_to(rgba.getpixel((23 * scale, 18 * scale))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
@@ -164,7 +170,7 @@ def test_no_topbar_and_no_background_draw_the_lines_in_a_frame_alone(tmp_path):
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--no-topbar", "--no-background", *GIT])
     with Image.open(out) as png:
-        assert png.size == (2 * (822 - 2 * 44 + 2), 2 * (404 - 38 - 2 * 44 + 2))
+        assert png.size == (2 * (822 - 2 * 44 + 1), 2 * (404 - 38 - 2 * 44 + 1))
         rgba = png.convert("RGBA")
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert all(close_to(rgba.getpixel((x, 36)), DARK.window, 4) and rgba.getpixel((x, 36))[3] == 255 for x in range(30, 1440, 4))  # no dot in the corner

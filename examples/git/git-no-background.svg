@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="736" height="318" viewBox="0 0 736 318" font-family="'DejaVu Sans Mono',monospace">
-<rect x="1" y="1" width="734" height="316" rx="12" fill="#0d1117"/>
-<path d="M1,35v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#161b22"/>
-<line x1="1" y1="35" x2="735" y2="35" stroke="#21262d"/>
-<rect x="1" y="1" width="734" height="316" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
-<circle cx="23" cy="18.0" r="6" fill="#f85149"/>
-<circle cx="43" cy="18.0" r="6" fill="#e3b341"/>
-<circle cx="63" cy="18.0" r="6" fill="#56d364"/>
-<text x="91" y="22.5" font-size="12.5" fill="#8b949e">git log --oneline --graph -8</text>
-<text x="31" y="73" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">git log --oneline --graph -8</tspan></text>
-<text x="31" y="95" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">*   </tspan><tspan fill="#e3b341">f271609f (</tspan><tspan fill="#39c5cf" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#56d364" font-weight="bold">main</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
-<text x="31" y="117" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#56d364">\</tspan></text>
-<text x="31" y="139" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">1ec78dd8</tspan><tspan fill="#c9d1d9"> Add LDAP discovery</tspan></text>
-<text x="31" y="161" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">a20e0be1 (</tspan><tspan fill="#56d364" font-weight="bold">wds-mdt-pure-python-wim</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Add DOWNLOAD_WIM option to wds_mdt</tspan></text>
-<text x="31" y="183" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">cae8df15</tspan><tspan fill="#c9d1d9"> Add nxc.helpers.klist to the PyInstaller hidden imports</tspan></text>
-<text x="31" y="205" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">61bb76a9</tspan><tspan fill="#c9d1d9"> Replace pybit7z with wim-nxc in wds_mdt</tspan></text>
-<text x="31" y="227" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">3e465418</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
-<text x="31" y="249" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> *   </tspan><tspan fill="#e3b341">f4b35d58</tspan><tspan fill="#c9d1d9"> Merge branch &#x27;main&#x27; into feat/wds_mdt</tspan></text>
-<text x="31" y="271" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">|</tspan><tspan fill="#58a6ff">\</tspan></text>
-<text x="31" y="293" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#58a6ff">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">85b64146</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" width="735" height="317" viewBox="0 0 735 317" font-family="'DejaVu Sans Mono',monospace">
+<rect x="0.5" y="0.5" width="734" height="316" rx="12" fill="#0d1117"/>
+<path d="M0.5,34.5v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="0.5" y1="34.5" x2="734.5" y2="34.5" stroke="#21262d"/>
+<rect x="0.5" y="0.5" width="734" height="316" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="22.5" cy="17.5" r="6" fill="#f85149"/>
+<circle cx="42.5" cy="17.5" r="6" fill="#e3b341"/>
+<circle cx="62.5" cy="17.5" r="6" fill="#56d364"/>
+<text x="90.5" y="22.0" font-size="12.5" fill="#8b949e">git log --oneline --graph -8</text>
+<text x="30.5" y="72.5" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">git log --oneline --graph -8</tspan></text>
+<text x="30.5" y="94.5" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">*   </tspan><tspan fill="#e3b341">f271609f (</tspan><tspan fill="#39c5cf" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#56d364" font-weight="bold">main</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
+<text x="30.5" y="116.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#56d364">\</tspan></text>
+<text x="30.5" y="138.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">1ec78dd8</tspan><tspan fill="#c9d1d9"> Add LDAP discovery</tspan></text>
+<text x="30.5" y="160.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">a20e0be1 (</tspan><tspan fill="#56d364" font-weight="bold">wds-mdt-pure-python-wim</tspan><tspan fill="#e3b341">)</tspan><tspan fill="#c9d1d9"> Add DOWNLOAD_WIM option to wds_mdt</tspan></text>
+<text x="30.5" y="182.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">cae8df15</tspan><tspan fill="#c9d1d9"> Add nxc.helpers.klist to the PyInstaller hidden imports</tspan></text>
+<text x="30.5" y="204.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">61bb76a9</tspan><tspan fill="#c9d1d9"> Replace pybit7z with wim-nxc in wds_mdt</tspan></text>
+<text x="30.5" y="226.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#e3b341">3e465418</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
+<text x="30.5" y="248.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> *   </tspan><tspan fill="#e3b341">f4b35d58</tspan><tspan fill="#c9d1d9"> Merge branch &#x27;main&#x27; into feat/wds_mdt</tspan></text>
+<text x="30.5" y="270.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">|</tspan><tspan fill="#58a6ff">\</tspan></text>
+<text x="30.5" y="292.5" font-size="14" xml:space="preserve"><tspan fill="#f85149">|</tspan><tspan fill="#c9d1d9"> * </tspan><tspan fill="#58a6ff">|</tspan><tspan fill="#c9d1d9"> </tspan><tspan fill="#e3b341">85b64146</tspan><tspan fill="#c9d1d9"> Fix lock files</tspan></text>
 </svg>

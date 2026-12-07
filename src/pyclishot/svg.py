@@ -12,7 +12,7 @@ BOLD = ' font-weight="bold"'
 RADIUS = 12  # of the corners of the window
 GLOW_BLUR, GLOW_DROP, GLOW_OPACITY = 14, 10, 0.28  # the glow is a blurred copy of the window, a little lower
 HANDLE_GAP = 3  # columns left empty between the title and the handle at the right end of the title bar
-NO_MARGIN = 1  # around a window drawn without its background: the outer half of its border stays in the picture
+NO_MARGIN = 0.5  # around a window drawn without its background: the outer half of its border, and nothing empty around it
 
 # Code points that cannot be drawn. XML 1.0 forbids the control characters, the halves of a pair and the last two
 # of the plane: one of them makes the whole document unreadable. After a next line (0x85) or a paragraph separator
@@ -75,7 +75,7 @@ def build_svg(
         title = shortened(title, int((win_w - TITLE_X - PAD) / (TITLE_SIZE * ADVANCE)) - aside)
     win_w = max(win_w, round(TITLE_X + (columns(title) + aside) * TITLE_SIZE * ADVANCE + PAD))  # a long title widens the window
     win_h = bar_height + above + len(lines) * LINE_HEIGHT + 16
-    width, height = win_w + 2 * outer, win_h + 2 * outer
+    width, height = round(win_w + 2 * outer), round(win_h + 2 * outer)
     x0 = outer + PAD
 
     svg = [

@@ -40,16 +40,17 @@ def test_without_background_the_window_is_drawn_alone():
     lines = [[("short", None, False)]]
     with_it, width, height = build_svg(lines, "git - log")
     svg, alone_width, alone_height = build_svg(lines, "git - log", background=False)
-    assert (alone_width, alone_height) == (width - 2 * 44 + 2, height - 2 * 44 + 2)  # a margin of 1 keeps the whole border
+    # the border is 1 wide, half of it outside the window: a margin of 0.5 holds it, and the picture ends where the border does
+    assert (alone_width, alone_height) == (width - 2 * 44 + 1, height - 2 * 44 + 1) == (567, 97)
     assert "url(#bg)" not in svg and "<linearGradient" not in svg and "stroke-opacity" not in svg  # no canvas, no glow
-    assert '<rect x="1" y="1" width="566" height="96" rx="12" fill="#' in svg
+    assert '<rect x="0.5" y="0.5" width="566" height="96" rx="12" fill="#' in svg
     assert texts(svg) == texts(with_it)
 
     # the same window, moved to the corner of the picture
     def placeless(window):
         return re.sub(r'\b(x|y|x1|y1|x2|y2|cx|cy)="[\d.]+"|d="M[\d.]+,[\d.]+', "", window)  # not the radius of the corners, rx
 
-    assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="1"') :])
+    assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="0.5"') :])
 
 
 def test_without_title_bar_the_window_starts_with_its_lines():
@@ -70,8 +71,8 @@ def test_without_title_bar_the_window_starts_with_its_lines():
     assert f'<rect x="44" y="44" width="566" height="58" rx="12" fill="{LIGHT.window}"/>' in light and LIGHT.title_bar not in light
     assert re.sub(r"#[0-9a-f]{6}", "", light) == re.sub(r"#[0-9a-f]{6}", "", svg)  # only the colors differ
     alone, alone_width, alone_height = build_svg(lines, "git - log", background=False, title_bar=False)
-    assert (alone_width, alone_height) == (568, 60) and '<rect x="1" y="1" width="566" height="58" rx="12"' in alone
-    assert '<text x="31" y="35" font-size="14"' in alone and texts(alone) == ["short"]
+    assert (alone_width, alone_height) == (567, 59) and '<rect x="0.5" y="0.5" width="566" height="58" rx="12"' in alone
+    assert '<text x="30.5" y="34.5" font-size="14"' in alone and texts(alone) == ["short"]
 
 
 HANDLE = "@mpgn_x64"
@@ -89,7 +90,7 @@ def test_the_handle_is_written_at_the_right_end_of_the_title_bar():
     light, _, _ = build_svg(lines, "git - log", social=HANDLE, theme=LIGHT)
     assert f'<text x="512.27" y="65.5" font-size="12.5" fill="{LIGHT.shade(MUTED)}" xml:space="preserve">@mpgn_x64</text>' in light
     alone, _, _ = build_svg(lines, "git - log", social=HANDLE, background=False)
-    assert f'<text x="469.27" y="22.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>' in alone  # moved with the window
+    assert f'<text x="468.77" y="22.0" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>' in alone  # moved with the window
     assert build_svg(lines, "git - log", social=" \x00 ") == (plain, width, height)  # a handle with nothing to draw
 
 
