@@ -1,73 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="873" height="1026" viewBox="0 0 873 1026" font-family="'DejaVu Sans Mono',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="873" height="1020" viewBox="0 0 873 1020" font-family="'DejaVu Sans Mono',monospace">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070b"/><stop offset="1" stop-color="#120b24"/></linearGradient>
 </defs>
-<rect width="873" height="1026" fill="url(#bg)"/>
+<rect width="873" height="1020" fill="url(#bg)"/>
 <g fill="none" stroke="#8957e5" stroke-width="2">
-<rect x="53" y="63" width="767" height="920" rx="3" stroke-opacity="0.207"/>
-<rect x="51" y="61" width="771" height="924" rx="5" stroke-opacity="0.194"/>
-<rect x="49" y="59" width="775" height="928" rx="7" stroke-opacity="0.179"/>
-<rect x="47" y="57" width="779" height="932" rx="9" stroke-opacity="0.164"/>
-<rect x="45" y="55" width="783" height="936" rx="11" stroke-opacity="0.148"/>
-<rect x="43" y="53" width="787" height="940" rx="13" stroke-opacity="0.132"/>
-<rect x="41" y="51" width="791" height="944" rx="15" stroke-opacity="0.116"/>
-<rect x="39" y="49" width="795" height="948" rx="17" stroke-opacity="0.101"/>
-<rect x="37" y="47" width="799" height="952" rx="19" stroke-opacity="0.086"/>
-<rect x="35" y="45" width="803" height="956" rx="21" stroke-opacity="0.073"/>
-<rect x="33" y="43" width="807" height="960" rx="23" stroke-opacity="0.060"/>
-<rect x="31" y="41" width="811" height="964" rx="25" stroke-opacity="0.049"/>
-<rect x="29" y="39" width="815" height="968" rx="27" stroke-opacity="0.040"/>
-<rect x="27" y="37" width="819" height="972" rx="29" stroke-opacity="0.031"/>
-<rect x="25" y="35" width="823" height="976" rx="31" stroke-opacity="0.024"/>
-<rect x="23" y="33" width="827" height="980" rx="33" stroke-opacity="0.019"/>
-<rect x="21" y="31" width="831" height="984" rx="35" stroke-opacity="0.014"/>
-<rect x="19" y="29" width="835" height="988" rx="37" stroke-opacity="0.010"/>
-<rect x="17" y="27" width="839" height="992" rx="39" stroke-opacity="0.008"/>
-<rect x="15" y="25" width="843" height="996" rx="41" stroke-opacity="0.005"/>
-<rect x="13" y="23" width="847" height="1000" rx="43" stroke-opacity="0.004"/>
-<rect x="11" y="21" width="851" height="1004" rx="45" stroke-opacity="0.003"/>
-<rect x="9" y="19" width="855" height="1008" rx="47" stroke-opacity="0.002"/>
+<rect x="53" y="63" width="767" height="914" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="771" height="918" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="775" height="922" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="779" height="926" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="783" height="930" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="787" height="934" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="791" height="938" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="795" height="942" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="799" height="946" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="803" height="950" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="807" height="954" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="811" height="958" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="815" height="962" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="819" height="966" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="823" height="970" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="827" height="974" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="831" height="978" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="835" height="982" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="839" height="986" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="843" height="990" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="847" height="994" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="851" height="998" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="855" height="1002" rx="47" stroke-opacity="0.002"/>
 </g>
-<rect x="44" y="44" width="785" height="938" rx="12" fill="#0d1117"/>
-<path d="M44,84v-28a12,12 0 0 1 12,-12h761a12,12 0 0 1 12,12v28z" fill="#161b22"/>
-<line x1="44" y1="84" x2="829" y2="84" stroke="#21262d"/>
-<rect x="44" y="44" width="785" height="938" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
-<circle cx="66" cy="64.0" r="6" fill="#f85149"/>
-<circle cx="86" cy="64.0" r="6" fill="#e3b341"/>
-<circle cx="106" cy="64.0" r="6" fill="#56d364"/>
-<text x="134" y="68.5" font-size="12.5" fill="#8b949e">docker - <tspan fill="#39c5cf">ghcr.io/pennyw0rth/netexec:latest</tspan></text>
-<text x="74" y="122" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">docker pull </tspan><tspan fill="#39c5cf" font-weight="bold">ghcr.io/pennyw0rth/netexec</tspan></text>
-<text x="74" y="144" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Using default tag: latest</tspan></text>
-<text x="74" y="166" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">latest: Pulling from pennyw0rth/netexec</tspan></text>
-<text x="74" y="188" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">b1dd3d113aab: Already exists</tspan></text>
-<text x="74" y="210" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">7fcbe89daf33: Already exists</tspan></text>
-<text x="74" y="232" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">ec575e739f90: Already exists</tspan></text>
-<text x="74" y="254" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">8b82bf5a48c9: Already exists</tspan></text>
-<text x="74" y="276" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">32aac0379a42: Pull complete</tspan></text>
-<text x="74" y="298" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">72e76822273a: Pull complete</tspan></text>
-<text x="74" y="320" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">14f457c5d2bc: Pull complete</tspan></text>
-<text x="74" y="342" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Digest: sha256:fd724229c4fdf10fb09429d44c9d3805a462d1ffee1d82aa950feb723768d46d</tspan></text>
-<text x="74" y="364" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Status: Downloaded newer image for ghcr.io/pennyw0rth/netexec:latest</tspan></text>
-<text x="74" y="386" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">ghcr.io/pennyw0rth/netexec:latest</tspan></text>
-<text x="74" y="430" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">docker run --rm -it -v nxc:/root/.nxc </tspan><tspan fill="#39c5cf" font-weight="bold">ghcr.io/pennyw0rth/netexec</tspan></text>
-<text x="74" y="452" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">usage: nxc [-h] [--version] [-t THREADS] [--timeout TIMEOUT] [--jitter INTERVAL]</tspan></text>
-<text x="74" y="474" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--exclude-hosts HOST [HOST ...]] [--skip-self] [--no-progress] [--log LOG]</tspan></text>
-<text x="74" y="496" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--verbose | --debug] [-6] [--dns-server DNS_SERVER] [--dns-tcp]</tspan></text>
-<text x="74" y="518" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--dns-timeout DNS_TIMEOUT]</tspan></text>
-<text x="74" y="540" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           {rdp,mssql,ssh,winrm,ldap,ftp,nfs,vnc,wmi,smb} ...</tspan></text>
-<text x="74" y="584" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">     .   .</tspan></text>
-<text x="74" y="606" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    .|   |.   </tspan><tspan fill="#d7afff" font-weight="bold">  _ </tspan><tspan fill="#afafff" font-weight="bold">  _      </tspan><tspan fill="#87afff" font-weight="bold">    _     </tspan><tspan fill="#5fafff" font-weight="bold">_____</tspan></text>
-<text x="74" y="628" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    ||   ||   </tspan><tspan fill="#d7afff" font-weight="bold"> | \</tspan><tspan fill="#afafff" font-weight="bold"> | |   __</tspan><tspan fill="#87afff" font-weight="bold">_  | |_  |</tspan><tspan fill="#5fafff" font-weight="bold"> ____| __  __  </tspan><tspan fill="#5fafd7" font-weight="bold"> ___    ___</tspan></text>
-<text x="74" y="650" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    \\( )//   </tspan><tspan fill="#d7afff" font-weight="bold"> |  </tspan><tspan fill="#afafff" font-weight="bold">\| |  / _</tspan><tspan fill="#87afff" font-weight="bold"> \ | __| |</tspan><tspan fill="#5fafff" font-weight="bold">  _|   \ \/ /  </tspan><tspan fill="#5fafd7" font-weight="bold">/ _ \  / __|</tspan></text>
-<text x="74" y="672" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    .=[ ]=.   </tspan><tspan fill="#d7afff" font-weight="bold"> | |</tspan><tspan fill="#afafff" font-weight="bold">\  | |  _</tspan><tspan fill="#87afff" font-weight="bold">_/ | |_  |</tspan><tspan fill="#5fafff" font-weight="bold"> |___   &gt;  &lt;  |</tspan><tspan fill="#5fafd7" font-weight="bold">  __/ | (__</tspan></text>
-<text x="74" y="694" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">   / /˙-˙\ \  </tspan><tspan fill="#d7afff" font-weight="bold"> |_|</tspan><tspan fill="#afafff" font-weight="bold"> \_|  \__</tspan><tspan fill="#87afff" font-weight="bold">_|  \__| |</tspan><tspan fill="#5fafff" font-weight="bold">_____| /_/\_\  </tspan><tspan fill="#5fafd7" font-weight="bold">\___|  \___|</tspan></text>
-<text x="74" y="716" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">   ˙ \   / ˙</tspan></text>
-<text x="74" y="738" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">     ˙   ˙</tspan></text>
-<text x="74" y="782" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#e6edf3" font-weight="bold">The network execution tool</tspan></text>
-<text x="74" y="804" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    Maintained as an open source project by </tspan><tspan fill="#d7afff">@NeffIsBack</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d7afff">@MJHallenbeck</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d7afff">@_zblurx</tspan></text>
-<text x="74" y="848" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    For documentation and usage examples, visit: </tspan><tspan fill="#5fafff">https://www.netexec.wiki/</tspan></text>
-<text x="74" y="892" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Version</tspan><tspan fill="#c9d1d9"> : </tspan><tspan fill="#e3b341" font-weight="bold">1.5.1</tspan></text>
-<text x="74" y="914" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Codename</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#e3b341" font-weight="bold">Yippie-Ki-Yay</tspan></text>
-<text x="74" y="936" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Commit</tspan><tspan fill="#c9d1d9">  : </tspan><tspan fill="#e3b341" font-weight="bold">dfaf32d4</tspan></text>
-<text x="74" y="958" font-size="14" xml:space="preserve"><tspan fill="#6e7681">    …</tspan></text>
+<rect x="44" y="44" width="785" height="932" rx="12" fill="#0d1117"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h761a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="78" x2="829" y2="78" stroke="#21262d"/>
+<rect x="44" y="44" width="785" height="932" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="61.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="61.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="61.0" r="6" fill="#56d364"/>
+<text x="134" y="65.5" font-size="12.5" fill="#8b949e">docker - <tspan fill="#39c5cf">ghcr.io/pennyw0rth/netexec:latest</tspan></text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">docker pull </tspan><tspan fill="#39c5cf" font-weight="bold">ghcr.io/pennyw0rth/netexec</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Using default tag: latest</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">latest: Pulling from pennyw0rth/netexec</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">b1dd3d113aab: Already exists</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">7fcbe89daf33: Already exists</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">ec575e739f90: Already exists</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">8b82bf5a48c9: Already exists</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">32aac0379a42: Pull complete</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">72e76822273a: Pull complete</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">14f457c5d2bc: Pull complete</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Digest: sha256:fd724229c4fdf10fb09429d44c9d3805a462d1ffee1d82aa950feb723768d46d</tspan></text>
+<text x="74" y="358" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">Status: Downloaded newer image for ghcr.io/pennyw0rth/netexec:latest</tspan></text>
+<text x="74" y="380" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">ghcr.io/pennyw0rth/netexec:latest</tspan></text>
+<text x="74" y="424" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">docker run --rm -it -v nxc:/root/.nxc </tspan><tspan fill="#39c5cf" font-weight="bold">ghcr.io/pennyw0rth/netexec</tspan></text>
+<text x="74" y="446" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">usage: nxc [-h] [--version] [-t THREADS] [--timeout TIMEOUT] [--jitter INTERVAL]</tspan></text>
+<text x="74" y="468" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--exclude-hosts HOST [HOST ...]] [--skip-self] [--no-progress] [--log LOG]</tspan></text>
+<text x="74" y="490" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--verbose | --debug] [-6] [--dns-server DNS_SERVER] [--dns-tcp]</tspan></text>
+<text x="74" y="512" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           [--dns-timeout DNS_TIMEOUT]</tspan></text>
+<text x="74" y="534" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">           {rdp,mssql,ssh,winrm,ldap,ftp,nfs,vnc,wmi,smb} ...</tspan></text>
+<text x="74" y="578" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">     .   .</tspan></text>
+<text x="74" y="600" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    .|   |.   </tspan><tspan fill="#d7afff" font-weight="bold">  _ </tspan><tspan fill="#afafff" font-weight="bold">  _      </tspan><tspan fill="#87afff" font-weight="bold">    _     </tspan><tspan fill="#5fafff" font-weight="bold">_____</tspan></text>
+<text x="74" y="622" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    ||   ||   </tspan><tspan fill="#d7afff" font-weight="bold"> | \</tspan><tspan fill="#afafff" font-weight="bold"> | |   __</tspan><tspan fill="#87afff" font-weight="bold">_  | |_  |</tspan><tspan fill="#5fafff" font-weight="bold"> ____| __  __  </tspan><tspan fill="#5fafd7" font-weight="bold"> ___    ___</tspan></text>
+<text x="74" y="644" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    \\( )//   </tspan><tspan fill="#d7afff" font-weight="bold"> |  </tspan><tspan fill="#afafff" font-weight="bold">\| |  / _</tspan><tspan fill="#87afff" font-weight="bold"> \ | __| |</tspan><tspan fill="#5fafff" font-weight="bold">  _|   \ \/ /  </tspan><tspan fill="#5fafd7" font-weight="bold">/ _ \  / __|</tspan></text>
+<text x="74" y="666" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">    .=[ ]=.   </tspan><tspan fill="#d7afff" font-weight="bold"> | |</tspan><tspan fill="#afafff" font-weight="bold">\  | |  _</tspan><tspan fill="#87afff" font-weight="bold">_/ | |_  |</tspan><tspan fill="#5fafff" font-weight="bold"> |___   &gt;  &lt;  |</tspan><tspan fill="#5fafd7" font-weight="bold">  __/ | (__</tspan></text>
+<text x="74" y="688" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">   / /˙-˙\ \  </tspan><tspan fill="#d7afff" font-weight="bold"> |_|</tspan><tspan fill="#afafff" font-weight="bold"> \_|  \__</tspan><tspan fill="#87afff" font-weight="bold">_|  \__| |</tspan><tspan fill="#5fafff" font-weight="bold">_____| /_/\_\  </tspan><tspan fill="#5fafd7" font-weight="bold">\___|  \___|</tspan></text>
+<text x="74" y="710" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">   ˙ \   / ˙</tspan></text>
+<text x="74" y="732" font-size="14" xml:space="preserve"><tspan fill="#af5fd7" font-weight="bold">     ˙   ˙</tspan></text>
+<text x="74" y="776" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#e6edf3" font-weight="bold">The network execution tool</tspan></text>
+<text x="74" y="798" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    Maintained as an open source project by </tspan><tspan fill="#d7afff">@NeffIsBack</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d7afff">@MJHallenbeck</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#d7afff">@_zblurx</tspan></text>
+<text x="74" y="842" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    For documentation and usage examples, visit: </tspan><tspan fill="#5fafff">https://www.netexec.wiki/</tspan></text>
+<text x="74" y="886" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Version</tspan><tspan fill="#c9d1d9"> : </tspan><tspan fill="#e3b341" font-weight="bold">1.5.1</tspan></text>
+<text x="74" y="908" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Codename</tspan><tspan fill="#c9d1d9">: </tspan><tspan fill="#e3b341" font-weight="bold">Yippie-Ki-Yay</tspan></text>
+<text x="74" y="930" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#f85149" font-weight="bold">Commit</tspan><tspan fill="#c9d1d9">  : </tspan><tspan fill="#e3b341" font-weight="bold">dfaf32d4</tspan></text>
+<text x="74" y="952" font-size="14" xml:space="preserve"><tspan fill="#6e7681">    …</tspan></text>
 </svg>

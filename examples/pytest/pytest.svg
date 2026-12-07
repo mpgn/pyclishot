@@ -1,48 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1075" height="410" viewBox="0 0 1075 410" font-family="'DejaVu Sans Mono',monospace">
+<svg xmlns="http://www.w3.org/2000/svg" width="1075" height="404" viewBox="0 0 1075 404" font-family="'DejaVu Sans Mono',monospace">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070b"/><stop offset="1" stop-color="#120b24"/></linearGradient>
 </defs>
-<rect width="1075" height="410" fill="url(#bg)"/>
+<rect width="1075" height="404" fill="url(#bg)"/>
 <g fill="none" stroke="#8957e5" stroke-width="2">
-<rect x="53" y="63" width="969" height="304" rx="3" stroke-opacity="0.207"/>
-<rect x="51" y="61" width="973" height="308" rx="5" stroke-opacity="0.194"/>
-<rect x="49" y="59" width="977" height="312" rx="7" stroke-opacity="0.179"/>
-<rect x="47" y="57" width="981" height="316" rx="9" stroke-opacity="0.164"/>
-<rect x="45" y="55" width="985" height="320" rx="11" stroke-opacity="0.148"/>
-<rect x="43" y="53" width="989" height="324" rx="13" stroke-opacity="0.132"/>
-<rect x="41" y="51" width="993" height="328" rx="15" stroke-opacity="0.116"/>
-<rect x="39" y="49" width="997" height="332" rx="17" stroke-opacity="0.101"/>
-<rect x="37" y="47" width="1001" height="336" rx="19" stroke-opacity="0.086"/>
-<rect x="35" y="45" width="1005" height="340" rx="21" stroke-opacity="0.073"/>
-<rect x="33" y="43" width="1009" height="344" rx="23" stroke-opacity="0.060"/>
-<rect x="31" y="41" width="1013" height="348" rx="25" stroke-opacity="0.049"/>
-<rect x="29" y="39" width="1017" height="352" rx="27" stroke-opacity="0.040"/>
-<rect x="27" y="37" width="1021" height="356" rx="29" stroke-opacity="0.031"/>
-<rect x="25" y="35" width="1025" height="360" rx="31" stroke-opacity="0.024"/>
-<rect x="23" y="33" width="1029" height="364" rx="33" stroke-opacity="0.019"/>
-<rect x="21" y="31" width="1033" height="368" rx="35" stroke-opacity="0.014"/>
-<rect x="19" y="29" width="1037" height="372" rx="37" stroke-opacity="0.010"/>
-<rect x="17" y="27" width="1041" height="376" rx="39" stroke-opacity="0.008"/>
-<rect x="15" y="25" width="1045" height="380" rx="41" stroke-opacity="0.005"/>
-<rect x="13" y="23" width="1049" height="384" rx="43" stroke-opacity="0.004"/>
-<rect x="11" y="21" width="1053" height="388" rx="45" stroke-opacity="0.003"/>
-<rect x="9" y="19" width="1057" height="392" rx="47" stroke-opacity="0.002"/>
+<rect x="53" y="63" width="969" height="298" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="973" height="302" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="977" height="306" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="981" height="310" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="985" height="314" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="989" height="318" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="993" height="322" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="997" height="326" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="1001" height="330" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="1005" height="334" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="1009" height="338" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="1013" height="342" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="1017" height="346" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="1021" height="350" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="1025" height="354" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="1029" height="358" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="1033" height="362" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="1037" height="366" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="1041" height="370" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="1045" height="374" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="1049" height="378" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="1053" height="382" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="1057" height="386" rx="47" stroke-opacity="0.002"/>
 </g>
-<rect x="44" y="44" width="987" height="322" rx="12" fill="#0d1117"/>
-<path d="M44,84v-28a12,12 0 0 1 12,-12h963a12,12 0 0 1 12,12v28z" fill="#161b22"/>
-<line x1="44" y1="84" x2="1031" y2="84" stroke="#21262d"/>
-<rect x="44" y="44" width="987" height="322" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
-<circle cx="66" cy="64.0" r="6" fill="#f85149"/>
-<circle cx="86" cy="64.0" r="6" fill="#e3b341"/>
-<circle cx="106" cy="64.0" r="6" fill="#56d364"/>
-<text x="134" y="68.5" font-size="12.5" fill="#8b949e">pytest --no-header -v tests/test_svg.py</text>
-<text x="74" y="122" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">pytest --no-header -v tests/test_svg.py</tspan></text>
-<text x="74" y="144" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9" font-weight="bold">============================================ test session starts =============================================</tspan></text>
-<text x="74" y="166" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9" font-weight="bold">collected 10 items</tspan></text>
-<text x="74" y="210" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_is_at_least_60_columns_wide </tspan><tspan fill="#56d364">PASSED                                      [ 10%]</tspan></text>
-<text x="74" y="232" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_grows_with_the_text </tspan><tspan fill="#56d364">PASSED                                              [ 20%]</tspan></text>
-<text x="74" y="254" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_grows_with_a_long_title </tspan><tspan fill="#56d364">PASSED                                          [ 30%]</tspan></text>
-<text x="74" y="276" font-size="14" xml:space="preserve"><tspan fill="#6e7681">…</tspan></text>
-<text x="74" y="298" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_title_with_a_character_that_the_font_lacks </tspan><tspan fill="#56d364">PASSED                              [100%]</tspan></text>
-<text x="74" y="342" font-size="14" xml:space="preserve"><tspan fill="#56d364">============================================= </tspan><tspan fill="#56d364" font-weight="bold">10 passed</tspan><tspan fill="#56d364"> in 0.08s =============================================</tspan></text>
+<rect x="44" y="44" width="987" height="316" rx="12" fill="#0d1117"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h963a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="78" x2="1031" y2="78" stroke="#21262d"/>
+<rect x="44" y="44" width="987" height="316" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="61.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="61.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="61.0" r="6" fill="#56d364"/>
+<text x="134" y="65.5" font-size="12.5" fill="#8b949e">pytest --no-header -v tests/test_svg.py</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">pytest --no-header -v tests/test_svg.py</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9" font-weight="bold">============================================ test session starts =============================================</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9" font-weight="bold">collected 10 items</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_is_at_least_60_columns_wide </tspan><tspan fill="#56d364">PASSED                                      [ 10%]</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_grows_with_the_text </tspan><tspan fill="#56d364">PASSED                                              [ 20%]</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_window_grows_with_a_long_title </tspan><tspan fill="#56d364">PASSED                                          [ 30%]</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#6e7681">…</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">tests/test_svg.py::test_title_with_a_character_that_the_font_lacks </tspan><tspan fill="#56d364">PASSED                              [100%]</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#56d364">============================================= </tspan><tspan fill="#56d364" font-weight="bold">10 passed</tspan><tspan fill="#56d364"> in 0.08s =============================================</tspan></text>
 </svg>

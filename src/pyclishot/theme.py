@@ -84,5 +84,5 @@ ADVANCE = 0.602  # width of one DejaVu Sans Mono character, in em
 FONT_SIZE, LINE_HEIGHT = 14, 22
 CHAR_WIDTH = FONT_SIZE * ADVANCE
 TITLE_SIZE, TITLE_X = 12.5, 90  # font size of the title, and where it starts from the left edge of the window
-PAD, OUTER, BAR = 30, 44, 40  # padding inside the window, margin around it, title bar height
+PAD, OUTER, BAR = 30, 44, 34  # padding inside the window, margin around it, title bar height
 MIN_COLS = 60

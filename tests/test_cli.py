@@ -73,14 +73,14 @@ def test_png_shows_the_window_and_its_text(tmp_path):
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--scale", "1", *GIT])
     with Image.open(out) as png:
-        assert png.size == (822, 410)
+        assert png.size == (822, 404)
         rgb = png.convert("RGB")
     assert close_to(rgb.getpixel((2, 2)), "#05070b")  # canvas
     assert close_to(rgb.getpixel((400, 300)), "#0d1117", 4)  # window
-    assert close_to(rgb.getpixel((66, 64)), "#f85149", 4)  # first dot of the title bar
+    assert close_to(rgb.getpixel((66, 61)), "#f85149", 4)  # first dot of the title bar
     # the glyphs are drawn: the green prompt, and the bold white command after it
-    prompt = [rgb.getpixel((x, y)) for x in range(74, 84) for y in range(108, 126)]
-    command = [rgb.getpixel((x, y)) for x in range(91, 320) for y in range(108, 126)]
+    prompt = [rgb.getpixel((x, y)) for x in range(74, 84) for y in range(102, 120)]
+    command = [rgb.getpixel((x, y)) for x in range(91, 320) for y in range(102, 120)]
     assert any(close_to(pixel, "#56d364", 40) for pixel in prompt)
     assert any(close_to(pixel, "#e6edf3", 40) for pixel in command)
 
@@ -89,12 +89,12 @@ def test_light_draws_the_same_window_with_dark_text_on_white(tmp_path):
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--scale", "1", "--light", *GIT])
     with Image.open(out) as png:
-        assert png.size == (822, 410)
+        assert png.size == (822, 404)
         rgb = png.convert("RGB")
     assert close_to(rgb.getpixel((2, 2)), LIGHT.canvas[0])
     assert close_to(rgb.getpixel((400, 300)), "#ffffff", 4)  # window
-    assert close_to(rgb.getpixel((66, 64)), BUTTONS[0], 4)  # the dots of the title bar keep their colors
-    command = [rgb.getpixel((x, y)) for x in range(91, 320) for y in range(108, 126)]
+    assert close_to(rgb.getpixel((66, 61)), BUTTONS[0], 4)  # the dots of the title bar keep their colors
+    command = [rgb.getpixel((x, y)) for x in range(91, 320) for y in range(102, 120)]
     assert any(close_to(pixel, LIGHT.shade(WHITE), 40) for pixel in command)
     # the same text at the same places: only the colors differ
     main(["-o", str(tmp_path / "dark.svg"), *GIT])
@@ -110,14 +110,14 @@ def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path,
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--no-background", *options, *GIT])
     with Image.open(out) as png:
-        assert png.size == (scale * (822 - 2 * 44 + 2), scale * (410 - 2 * 44 + 2))
+        assert png.size == (scale * (822 - 2 * 44 + 2), scale * (404 - 2 * 44 + 2))
         rgba = png.convert("RGBA")
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert rgba.getpixel((rgba.width - 1, rgba.height - 1))[3] == 0
     assert any(rgba.getpixel((rgba.width // 2, y))[3] > 0 for y in range(scale))  # the border, at the edge of the picture
     assert close_to(rgba.getpixel((400 * scale, 250 * scale))[:3], theme.window, 4)
     assert rgba.getpixel((400 * scale, 250 * scale))[3] == 255
-    assert close_to(rgba.getpixel((23 * scale, 21 * scale))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
+    assert close_to(rgba.getpixel((23 * scale, 18 * scale))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
     svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
     assert "url(#bg)" not in svg and "stroke-opacity" not in svg
     assert f'rx="12" fill="{theme.window}"/>' in svg and theme.canvas[0] not in svg
@@ -131,16 +131,16 @@ def test_social_writes_the_handle_at_the_right_end_of_the_title_bar(tmp_path, th
     assert shown(out.with_suffix(".svg"))[:2] == ["git log --oneline --graph -8", "@mpgn_x64"]
     assert shown(plain.with_suffix(".svg"))[:2] == ["git log --oneline --graph -8", "❯ git log --oneline --graph -8"]
     with Image.open(out) as png, Image.open(plain) as other:
-        assert png.size == other.size == (1644, 820)  # at the default scale: the handle has room in this window
+        assert png.size == other.size == (1644, 808)  # at the default scale: the handle has room in this window
         pictures = (png.convert("RGB"), other.convert("RGB"))
     # where the handle is: 9 characters that end 30 before the right edge of the window
-    handle, bar = ([rgb.getpixel((x, y)) for x in range(1360, 1496, 2) for y in range(112, 148)] for rgb in pictures)
+    handle, bar = ([rgb.getpixel((x, y)) for x in range(1360, 1496, 2) for y in range(106, 142)] for rgb in pictures)
     assert any(close_to(pixel, theme.shade(MUTED), 24) for pixel in handle)
     assert all(close_to(pixel, theme.title_bar, 4) for pixel in bar)
 
 
 def test_scale_sets_the_pixel_density(tmp_path):
-    for scale, size in (("1", (822, 410)), ("3", (2466, 1230)), ("1.5", (1233, 615))):
+    for scale, size in (("1", (822, 404)), ("3", (2466, 1212)), ("1.5", (1233, 606))):
         out = tmp_path / f"shot-{scale}.png"
         main(["-o", str(out), "--scale", scale, *GIT])
         with Image.open(out) as png:
@@ -467,7 +467,7 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
         (["-o", "missing/x.png", LEAVE_A_TRACE], "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/x.svg")), ""),
         (
             ["-o", "x.png", "--scale", "50", "cmd", GIT_OUTPUT],
-            "pyclishot: error: the picture would be 41100x20500 pixels: lower --scale or shorten the output",
+            "pyclishot: error: the picture would be 41100x20200 pixels: lower --scale or shorten the output",
             "",
         ),
     ],

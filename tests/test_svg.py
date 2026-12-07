@@ -22,7 +22,7 @@ def texts(svg):
 
 def test_window_is_at_least_60_columns_wide():
     svg, width, height = build_svg([[("short", None, False)]], "title")
-    assert (width, height) == (654, 190)  # 60 columns of 8.428 + 2 x 30 padding + 2 x 44 margin; 40 bar + 24 + 1 line of 22 + 16 + 2 x 44 margin
+    assert (width, height) == (654, 184)  # 60 columns of 8.428 + 2 x 30 padding + 2 x 44 margin; 34 bar + 24 + 1 line of 22 + 16 + 2 x 44 margin
     assert svg.startswith(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"')
 
 
@@ -42,7 +42,7 @@ def test_without_background_the_window_is_drawn_alone():
     svg, alone_width, alone_height = build_svg(lines, "git - log", background=False)
     assert (alone_width, alone_height) == (width - 2 * 44 + 2, height - 2 * 44 + 2)  # a margin of 1 keeps the whole border
     assert "url(#bg)" not in svg and "<linearGradient" not in svg and "stroke-opacity" not in svg  # no canvas, no glow
-    assert '<rect x="1" y="1" width="566" height="102" rx="12" fill="#' in svg
+    assert '<rect x="1" y="1" width="566" height="96" rx="12" fill="#' in svg
     assert texts(svg) == texts(with_it)
 
     # the same window, moved to the corner of the picture
@@ -59,15 +59,15 @@ def test_the_handle_is_written_at_the_right_end_of_the_title_bar():
     lines = [[("short", None, False)]]
     plain, width, height = build_svg(lines, "git - log")
     svg, same_width, same_height = build_svg(lines, "git - log", social=HANDLE)
-    assert (same_width, same_height) == (width, height) == (654, 190)
+    assert (same_width, same_height) == (width, height) == (654, 184)
     # it ends 30 before the right edge of the window, as the longest line may: 44 + 566 - 30 - 9 characters of 7.525
-    handle = f'<text x="512.27" y="68.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>\n'
+    handle = f'<text x="512.27" y="65.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>\n'
     assert handle in svg and svg.replace(handle, "") == plain  # nothing else changes
     assert texts(svg) == ["git - log", HANDLE, "short"]
     light, _, _ = build_svg(lines, "git - log", social=HANDLE, theme=LIGHT)
-    assert f'<text x="512.27" y="68.5" font-size="12.5" fill="{LIGHT.shade(MUTED)}" xml:space="preserve">@mpgn_x64</text>' in light
+    assert f'<text x="512.27" y="65.5" font-size="12.5" fill="{LIGHT.shade(MUTED)}" xml:space="preserve">@mpgn_x64</text>' in light
     alone, _, _ = build_svg(lines, "git - log", social=HANDLE, background=False)
-    assert f'<text x="469.27" y="25.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>' in alone  # moved with the window
+    assert f'<text x="469.27" y="22.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>' in alone  # moved with the window
     assert build_svg(lines, "git - log", social=" \x00 ") == (plain, width, height)  # a handle with nothing to draw
 
 
@@ -76,7 +76,7 @@ def test_the_handle_is_kept_whole():
     # so is a title that somebody wrote: the window widens for the title, 3 empty columns and the handle
     svg, width, _ = build_svg(lines, "t" * 80, social=HANDLE)
     assert width == 900  # 90 before the title + 92 characters of 7.525 + 30 padding + 2 x 44 margin
-    assert texts(svg)[:2] == ["t" * 80, HANDLE] and '<text x="758.27" y="68.5"' in svg
+    assert texts(svg)[:2] == ["t" * 80, HANDLE] and '<text x="758.27" y="65.5"' in svg
     # a command is cut shorter: this title bar has 59 columns, less 12 for the handle and the space before it
     svg, width, _ = build_svg(lines, "c" * 100, fit=True, social=HANDLE)
     assert width == 654 and texts(svg)[:2] == ["c" * 46 + "…", HANDLE]
@@ -88,7 +88,7 @@ def test_the_handle_is_kept_whole():
 def test_window_grows_with_the_text():
     lines = [[("x" * 100, None, False)], [], [("a", RED, True), ("b" * 119, None, False)]]
     _, width, height = build_svg(lines, "title")
-    assert (width, height) == (round(120 * 14 * 0.602 + 60) + 88, 40 + 24 + 3 * 22 + 16 + 88)
+    assert (width, height) == (round(120 * 14 * 0.602 + 60) + 88, 34 + 24 + 3 * 22 + 16 + 88)
 
 
 def test_window_grows_with_a_long_title():
