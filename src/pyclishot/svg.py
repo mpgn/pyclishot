@@ -55,6 +55,8 @@ def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = D
 
     The part of the title after " - " is drawn in cyan, and a long title widens the window. `fit` is for a title that
     nobody wrote, as a command is: it has one color, and it is cut to the width that the lines give to the window.
+    Without `background`, the window is drawn alone: no canvas and no glow around it, in a picture that is only as
+    large as the window, and transparent around its round corners.
     """
     outer = OUTER if background else NO_MARGIN
     lines = [[(text.translate(UNDRAWABLE), color, bold) for text, color, bold in line] for line in lines]

@@ -49,6 +49,7 @@ def shown(svg_path):
     [
         ("git/git", GIT),
         ("git/git-light", ["--light", *GIT]),
+        ("git/git-no-background", ["--no-background", *GIT]),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
         ("unicode/unicode", UNICODE),
@@ -63,7 +64,8 @@ def test_examples_are_reproduced(tmp_path, capsys, name, args):
         assert png.size == expected.size
         assert capsys.readouterr().out.splitlines() == [f"{out} {png.width}x{png.height}"]
         # the rasterizer may round differently from one platform to another: compare with a tolerance
-        assert name in SYSTEM_FONTS or max(ImageStat.Stat(ImageChops.difference(png.convert("RGB"), expected.convert("RGB"))).mean) < 1
+        # the transparency too, which a picture without background has
+        assert name in SYSTEM_FONTS or max(ImageStat.Stat(ImageChops.difference(png.convert("RGBA"), expected.convert("RGBA"))).mean) < 1
 
 
 def test_png_shows_the_window_and_its_text(tmp_path):
@@ -99,20 +101,25 @@ def test_light_draws_the_same_window_with_dark_text_on_white(tmp_path):
     assert light == dark
 
 
-def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path):
+@pytest.mark.parametrize(
+    ("theme", "options", "scale"),
+    [(DARK, ["--scale", "1"], 1), (LIGHT, ["--scale", "1", "--light"], 1), (DARK, [], 2)],  # the last one at the default scale
+)
+def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path, theme, options, scale):
     out = tmp_path / "shot.png"
-    main(["-o", str(out), "--scale", "1", "--no-background", *GIT])
+    main(["-o", str(out), "--no-background", *options, *GIT])
     with Image.open(out) as png:
-        assert png.size == (822 - 2 * 44 + 2, 410 - 2 * 44 + 2)
+        assert png.size == (scale * (822 - 2 * 44 + 2), scale * (410 - 2 * 44 + 2))
         rgba = png.convert("RGBA")
     assert rgba.getpixel((0, 0))[3] == 0  # outside the round corner
     assert rgba.getpixel((rgba.width - 1, rgba.height - 1))[3] == 0
-    assert rgba.getpixel((rgba.width // 2, 0))[3] > 0  # the border, on the edge of the picture
-    assert close_to(rgba.getpixel((400, 250))[:3], DARK.window, 4)
-    assert rgba.getpixel((400, 250))[3] == 255
-    assert close_to(rgba.getpixel((23, 21))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
+    assert any(rgba.getpixel((rgba.width // 2, y))[3] > 0 for y in range(scale))  # the border, at the edge of the picture
+    assert close_to(rgba.getpixel((400 * scale, 250 * scale))[:3], theme.window, 4)
+    assert rgba.getpixel((400 * scale, 250 * scale))[3] == 255
+    assert close_to(rgba.getpixel((23 * scale, 21 * scale))[:3], BUTTONS[0], 4)  # the dots of the title bar, moved with the window
     svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
     assert "url(#bg)" not in svg and "stroke-opacity" not in svg
+    assert f'rx="12" fill="{theme.window}"/>' in svg and theme.canvas[0] not in svg
 
 
 def test_scale_sets_the_pixel_density(tmp_path):

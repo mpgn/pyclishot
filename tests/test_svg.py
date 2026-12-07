@@ -47,7 +47,7 @@ def test_without_background_the_window_is_drawn_alone():
 
     # the same window, moved to the corner of the picture
     def placeless(window):
-        return re.sub(r'(x|y|x1|y1|x2|y2|cx|cy)="[\d.]+"|d="M[\d.]+,[\d.]+', "", window)
+        return re.sub(r'\b(x|y|x1|y1|x2|y2|cx|cy)="[\d.]+"|d="M[\d.]+,[\d.]+', "", window)  # not the radius of the corners, rx
 
     assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="1"') :])
 

@@ -5,9 +5,10 @@ Each folder holds a saved output, and the picture that `pyclishot` draws from it
 Run each command in its folder. In a checkout, write `uv run pyclishot` in place of `pyclishot`: the pictures are then drawn by the code of the checkout.
 
 ```bash
-# git, in a dark window then in a light one
+# git, in a dark window then in a light one, then the window alone
 pyclishot -o git.png "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-light.png --light "git log --oneline --graph -8" @git.ansi
+pyclishot -o git-no-background.png --no-background "git log --oneline --graph -8" @git.ansi
 
 # unicode: its emoji and its Asian characters are drawn with fonts of your system
 pyclishot -o unicode.png -t "Unicode support - emoji, accents, 日本語, 한국어" "./build-docs.sh" @docs.ansi
