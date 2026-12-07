@@ -1,6 +1,6 @@
 [project]
 name = "pyclishot"
-version = "1.0.1"
+version = "1.1.0"
 description = "Run a command and get a clean PNG screenshot of its terminal output, colors included. Made for social posts."
 readme = "README.md"
 requires-python = ">=3.10"
