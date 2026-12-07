@@ -11,6 +11,7 @@ Line = list[Segment]  # an empty list is a blank line
 BOLD = ' font-weight="bold"'
 RADIUS = 12  # of the corners of the window
 GLOW_BLUR, GLOW_DROP, GLOW_OPACITY = 14, 10, 0.28  # the glow is a blurred copy of the window, a little lower
+HANDLE_GAP = 3  # columns left empty between the title and the handle at the right end of the title bar
 NO_MARGIN = 1  # around a window drawn without its background: the outer half of its border stays in the picture
 
 # Code points that cannot be drawn. XML 1.0 forbids the control characters, the halves of a pair and the last two
@@ -50,22 +51,24 @@ def glow(x: int, y: int, width: int, height: int, color: str) -> list[str]:
     return [*rings, "</g>"]
 
 
-def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK, background: bool = True) -> tuple[str, int, int]:
+def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = DARK, background: bool = True, social: str = "") -> tuple[str, int, int]:
     """Draw a terminal window titled `title` and showing `lines`, with the colors of `theme`: return the SVG, its width and its height.
 
     The part of the title after " - " is drawn in cyan, and a long title widens the window. `fit` is for a title that
     nobody wrote, as a command is: it has one color, and it is cut to the width that the lines give to the window.
     Without `background`, the window is drawn alone: no canvas and no glow around it, in a picture that is only as
-    large as the window, and transparent around its round corners.
+    large as the window, and transparent around its round corners. `social` is a handle that is written at the right
+    end of the title bar: it is kept whole, and the window widens when the title leaves it no room.
     """
     outer = OUTER if background else NO_MARGIN
     lines = [[(text.translate(UNDRAWABLE), color, bold) for text, color, bold in line] for line in lines]
-    title = title.translate(UNDRAWABLE)
+    title, social = title.translate(UNDRAWABLE), social.translate(UNDRAWABLE).strip()
+    aside = columns(social) + HANDLE_GAP if social else 0  # columns of the title bar that are not for the title
     cols = max((sum(columns(text) for text, _, _ in line) for line in lines), default=0)
     win_w = round(max(cols, MIN_COLS) * CHAR_WIDTH + 2 * PAD)
     if fit:
-        title = shortened(title, int((win_w - TITLE_X - PAD) / (TITLE_SIZE * ADVANCE)))
-    win_w = max(win_w, round(TITLE_X + columns(title) * TITLE_SIZE * ADVANCE + PAD))  # a long title widens the window
+        title = shortened(title, int((win_w - TITLE_X - PAD) / (TITLE_SIZE * ADVANCE)) - aside)
+    win_w = max(win_w, round(TITLE_X + (columns(title) + aside) * TITLE_SIZE * ADVANCE + PAD))  # a long title widens the window
     win_h = BAR + 24 + len(lines) * LINE_HEIGHT + 16
     width, height = win_w + 2 * outer, win_h + 2 * outer
     x0 = outer + PAD
@@ -97,6 +100,11 @@ def build_svg(lines: list[Line], title: str, fit: bool = False, theme: Theme = D
     label = placed([(head + dash, MUTED, False), (subject, CYAN, False)], outer + TITLE_X, TITLE_SIZE * ADVANCE, theme)
     label = label or escape(head + dash) + (f'<tspan fill="{theme.shade(CYAN)}">{escape(subject)}</tspan>' if subject else "")
     svg.append(f'<text x="{outer + TITLE_X}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}">{label}</text>')
+
+    if social:  # its last character ends where the lines of the window may end
+        x = round(outer + win_w - PAD - columns(social) * TITLE_SIZE * ADVANCE, 2)
+        label = placed([(social, MUTED, False)], x, TITLE_SIZE * ADVANCE, theme) or escape(social)
+        svg.append(f'<text x="{x}" y="{cy + 4.5}" font-size="{TITLE_SIZE}" fill="{theme.shade(MUTED)}" xml:space="preserve">{label}</text>')
 
     y = outer + BAR + 24 + 14
     for line in lines:

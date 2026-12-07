@@ -50,6 +50,7 @@ def shown(svg_path):
         ("git/git", GIT),
         ("git/git-light", ["--light", *GIT]),
         ("git/git-no-background", ["--no-background", *GIT]),
+        ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
         ("unicode/unicode", UNICODE),
@@ -120,6 +121,22 @@ def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path,
     svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
     assert "url(#bg)" not in svg and "stroke-opacity" not in svg
     assert f'rx="12" fill="{theme.window}"/>' in svg and theme.canvas[0] not in svg
+
+
+@pytest.mark.parametrize(("theme", "light"), [(DARK, []), (LIGHT, ["--light"])])
+def test_social_writes_the_handle_at_the_right_end_of_the_title_bar(tmp_path, theme, light):
+    out, plain = tmp_path / "shot.png", tmp_path / "plain.png"
+    main(["-o", str(out), "--social", "@mpgn_x64", *light, *GIT])
+    main(["-o", str(plain), *light, *GIT])
+    assert shown(out.with_suffix(".svg"))[:2] == ["git log --oneline --graph -8", "@mpgn_x64"]
+    assert shown(plain.with_suffix(".svg"))[:2] == ["git log --oneline --graph -8", "❯ git log --oneline --graph -8"]
+    with Image.open(out) as png, Image.open(plain) as other:
+        assert png.size == other.size == (1644, 820)  # at the default scale: the handle has room in this window
+        pictures = (png.convert("RGB"), other.convert("RGB"))
+    # where the handle is: 9 characters that end 30 before the right edge of the window
+    handle, bar = ([rgb.getpixel((x, y)) for x in range(1360, 1496, 2) for y in range(112, 148)] for rgb in pictures)
+    assert any(close_to(pixel, theme.shade(MUTED), 24) for pixel in handle)
+    assert all(close_to(pixel, theme.title_bar, 4) for pixel in bar)
 
 
 def test_scale_sets_the_pixel_density(tmp_path):

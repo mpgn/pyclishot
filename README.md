@@ -106,6 +106,19 @@ pyclishot -o git-light.png --light "git log --oneline --graph -8"
 
 Programs choose their colors for a dark screen. In a light window, a color that is too pale to be read on white is drawn darker, with the same hue.
 
+### Your handle in the title bar
+
+To sign a picture that you post, `--social` writes your handle at the right end of the title bar:
+
+```bash
+pyclishot -o git-social.png --social @mpgn_x64 "git log --oneline --graph -8"
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-social.png"
+     width="70%" alt="The output of git log drawn by pyclishot, with a handle at the right end of the title bar">
+
+The handle is always whole. When it does not fit next to a title that you gave with `-t`, the window gets wider. The title by default, which is the command, is cut shorter.
+
 ### Options
 
 | Option | Effect |
@@ -118,6 +131,7 @@ Programs choose their colors for a dark screen. In a light window, a color that 
 | `--cols N` | Width of the terminal, in columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Default: 120. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--light` | Draw a light window: dark text on white. |
+| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners: a site that does not keep the transparency fills them with a color of its own. |
 
 ### How a command runs

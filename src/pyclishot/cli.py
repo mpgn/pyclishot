@@ -21,7 +21,7 @@ MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time 
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] COMMAND [@FILE] [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] COMMAND [@FILE] [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -79,6 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_false",
         help="draw the window alone, with no gradient and no glow around it: the PNG is transparent around its corners",
     )
+    p.add_argument("--social", default="", metavar="HANDLE", help='your handle on a social network, e.g. "@you": written at the right end of the title bar')
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
         "blocks",
@@ -193,9 +194,9 @@ def draw(argv: Sequence[str] | None) -> None:
     lines = window(shown, args.highlight, args.cols, args.head, args.tail)
     theme = LIGHT if args.light else DARK
     if args.title is None:  # the first command, on one line and cut to the width of the window
-        svg, width, height = build_svg(lines, " ".join(blocks[0][0].split()), fit=True, theme=theme, background=args.background)
+        svg, width, height = build_svg(lines, " ".join(blocks[0][0].split()), fit=True, theme=theme, background=args.background, social=args.social)
     else:
-        svg, width, height = build_svg(lines, args.title, theme=theme, background=args.background)
+        svg, width, height = build_svg(lines, args.title, theme=theme, background=args.background, social=args.social)
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:

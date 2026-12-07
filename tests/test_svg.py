@@ -52,6 +52,39 @@ def test_without_background_the_window_is_drawn_alone():
     assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="1"') :])
 
 
+HANDLE = "@mpgn_x64"
+
+
+def test_the_handle_is_written_at_the_right_end_of_the_title_bar():
+    lines = [[("short", None, False)]]
+    plain, width, height = build_svg(lines, "git - log")
+    svg, same_width, same_height = build_svg(lines, "git - log", social=HANDLE)
+    assert (same_width, same_height) == (width, height) == (654, 190)
+    # it ends 30 before the right edge of the window, as the longest line may: 44 + 566 - 30 - 9 characters of 7.525
+    handle = f'<text x="512.27" y="68.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>\n'
+    assert handle in svg and svg.replace(handle, "") == plain  # nothing else changes
+    assert texts(svg) == ["git - log", HANDLE, "short"]
+    light, _, _ = build_svg(lines, "git - log", social=HANDLE, theme=LIGHT)
+    assert f'<text x="512.27" y="68.5" font-size="12.5" fill="{LIGHT.shade(MUTED)}" xml:space="preserve">@mpgn_x64</text>' in light
+    alone, _, _ = build_svg(lines, "git - log", social=HANDLE, background=False)
+    assert f'<text x="469.27" y="25.5" font-size="12.5" fill="{MUTED_SHADE}" xml:space="preserve">@mpgn_x64</text>' in alone  # moved with the window
+    assert build_svg(lines, "git - log", social=" \x00 ") == (plain, width, height)  # a handle with nothing to draw
+
+
+def test_the_handle_is_kept_whole():
+    lines = [[("short", None, False)]]
+    # so is a title that somebody wrote: the window widens for the title, 3 empty columns and the handle
+    svg, width, _ = build_svg(lines, "t" * 80, social=HANDLE)
+    assert width == 900  # 90 before the title + 92 characters of 7.525 + 30 padding + 2 x 44 margin
+    assert texts(svg)[:2] == ["t" * 80, HANDLE] and '<text x="758.27" y="68.5"' in svg
+    # a command is cut shorter: this title bar has 59 columns, less 12 for the handle and the space before it
+    svg, width, _ = build_svg(lines, "c" * 100, fit=True, social=HANDLE)
+    assert width == 654 and texts(svg)[:2] == ["c" * 46 + "…", HANDLE]
+    # and a handle that leaves the command no room widens the window
+    svg, width, _ = build_svg(lines, "c" * 100, fit=True, social="h" * 80)
+    assert width == 840 and texts(svg)[:2] == ["…", "h" * 80]  # 90 + 84 characters of 7.525 + 30 + 2 x 44
+
+
 def test_window_grows_with_the_text():
     lines = [[("x" * 100, None, False)], [], [("a", RED, True), ("b" * 119, None, False)]]
     _, width, height = build_svg(lines, "title")
@@ -157,6 +190,13 @@ def test_a_character_that_the_font_lacks_is_drawn_apart_and_the_text_after_it_ke
     ]
     assert "".join(spans) in svg
     assert texts(svg)[1] == f"ab{FACE}cd{DOTS}e"
+
+
+def test_a_handle_cannot_break_the_document_and_may_have_a_character_that_the_font_lacks():
+    svg, _, _ = build_svg([], "t", social="  <b> & \x00 ")
+    assert texts(svg) == ["t", "<b> &"]
+    svg, _, _ = build_svg([], "t", social=f"{FACE} @me")
+    assert f'<tspan x="534.85" fill="{MUTED_SHADE}">{FACE}</tspan><tspan x="549.9" fill="{MUTED_SHADE}"> @me</tspan></text>' in svg
 
 
 def test_text_that_the_font_draws_is_not_placed():
