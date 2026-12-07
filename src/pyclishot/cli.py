@@ -21,7 +21,7 @@ MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time 
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] [-f FILE] [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--light] [--no-background] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -57,9 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-f",
         "--file",
+        action="append",
+        default=[],
         metavar="FILE",
         help="read the commands from FILE, one per line and with no quotes around them, as if each line were given here: "
-        "a line may be @FILE, blank lines and lines that start with # are skipped",
+        "a line may be @FILE, blank lines and lines that start with # are skipped (repeatable)",
     )
     p.add_argument("-t", "--title", help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command)')
     p.add_argument(
@@ -99,31 +101,33 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[str]) -> list[tuple[str, str | None]]:
-    """Pair each command with the file given after it as @FILE, if any."""
+def parse_blocks(parser: argparse.ArgumentParser, items: Sequence[tuple[str, str | None]]) -> list[tuple[str, str | None]]:
+    """Pair each command with the file given after it as @FILE, if any.
+
+    An item comes with the place where a file of commands gives it, or None when the command line gives it: an error starts with that place.
+    """
     blocks: list[tuple[str, str | None]] = []
-    for item in items:
+    for item, place in items:
+        where = f"{place}: " if place else ""
         if item.startswith("@"):
             if item == "@":
-                parser.error("@ must be followed by a file name")
+                parser.error(f"{where}@ must be followed by a file name")
             if not blocks or blocks[-1][1] is not None:
-                parser.error(f"{item} must come right after the command whose output it holds")
+                parser.error(f"{where}{item} must come right after the command whose output it holds")
             blocks[-1] = (blocks[-1][0], item[1:])
         elif os.path.isfile(item) and shutil.which(item) is None:
-            parser.error(
-                f"{item} is a file, not a command: to draw it as the output of a command, write the command then @{item}; "
-                f"to run the commands that it lists, write -f {item}"
-            )
+            advice = "" if place else f"; to run the commands that it lists, write -f {item}"  # a line of a file of commands is not the place for -f
+            parser.error(f"{where}{item} is a file, not a command: to draw it as the output of a command, write the command then @{item}{advice}")
         else:
             blocks.append((item, None))
     return blocks
 
 
-def decoded(data: bytes) -> str:
-    """The text that a file holds."""
+def decoded(data: bytes, errors: str = "replace") -> str:
+    """The text that a file holds. What is not text becomes the replacement character, or with "strict" as `errors` it is refused."""
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):  # UTF-16, as written by a redirection in Windows PowerShell 5
-        return data.decode("utf-16", errors="replace")
-    return data.decode("utf-8-sig", errors="replace")
+        return data.decode("utf-16", errors=errors)
+    return data.decode("utf-8-sig", errors=errors)
 
 
 def saved(data: bytes) -> str:
@@ -131,19 +135,24 @@ def saved(data: bytes) -> str:
     return decoded(data).removeprefix("^@")  # the NUL that a capture of `docker run -it` starts with, as the terminal echoed it
 
 
-def listed(path: str) -> list[str]:
-    """What the file of commands `path` lists, one item per line: a command, or the @FILE of the command above it.
+def listed(path: str) -> list[tuple[str, str]]:
+    """What the file of commands `path` lists, one item per line, each with its place ("FILE, line N"): a command, or the @FILE of the command above it.
 
     The items are what the command line would hold. Blank lines are skipped, and so are the lines that start with #: a shell would not run them either.
+    These lines are run, not only drawn: a file that may not hold the text that its author wrote is refused, where a saved output is read as well as it can be.
     """
     try:
-        text = decoded(Path(path).read_bytes())
+        data = Path(path).read_bytes()
     except OSError as e:
         fail(f"cannot read {path}: {e.strerror}")
-    if "\0" in text:  # a picture, a program: its lines must not be run
-        fail(f"cannot read the commands of {path}: it is not a text file")
-    lines = [line.strip() for line in text.split("\n")]
-    return [line for line in lines if line and not line.startswith("#")]
+    try:
+        text = decoded(data, errors="strict")
+    except UnicodeDecodeError:  # Latin-1 for example: "café" would be run with another character in place of its "é"
+        text = None
+    if text is None or "\0" in text:  # a picture or a program has NUL characters
+        fail(f"cannot read the commands of {path}: it is not a text file in UTF-8")
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")  # the line ends of any system
+    return [(line.strip(), f"{path}, line {number}") for number, line in enumerate(lines, 1) if line.strip() and not line.strip().startswith("#")]
 
 
 def fail(message: str) -> None:
@@ -203,9 +212,15 @@ def main(argv: Sequence[str] | None = None) -> None:
 def draw(argv: Sequence[str] | None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    items = [*([] if args.file is None else listed(args.file)), *args.blocks]  # the commands of the file come first
+    items: list[tuple[str, str | None]] = []
+    for path in args.file:  # the commands of the files come first, in the order of the files
+        lines = listed(path)
+        if not lines:
+            parser.error(f"{path} lists no command")
+        items.extend(lines)
+    items.extend((item, None) for item in args.blocks)
     if not items:
-        parser.error("give a command, or a file of commands with -f" if args.file is None else f"{args.file} lists no command")
+        parser.error("give a command, or a file of commands with -f")
     blocks = parse_blocks(parser, items)
     out = Path(args.out)
     kind = out.suffix.lower()

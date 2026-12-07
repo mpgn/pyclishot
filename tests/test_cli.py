@@ -217,6 +217,36 @@ def test_commands_of_the_command_line_come_after_those_of_the_file(tmp_path, mon
     assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last", "from the file"]
 
 
+def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "one.txt").write_text("first\n@saved.txt\n")
+    (tmp_path / "two.txt").write_text("second\n")
+    main(["-o", "shot.svg", "-t", "t", "-f", "one.txt", "--file", "two.txt", "@saved.txt", "last", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ second", "from the file", "❯ last", "from the file"]
+
+
+@pytest.mark.parametrize("end", ["\n", "\r\n", "\r"])
+def test_a_file_of_commands_has_the_line_ends_of_any_system(tmp_path, monkeypatch, end):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_bytes(end.join(["first", "@saved.txt", "", "last", "@saved.txt", ""]).encode())
+    main(["-o", "shot.svg", "-t", "t", "-f", "commands.txt"])
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last", "from the file"]
+
+
+def test_an_error_in_a_file_of_commands_names_the_file_and_the_line(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "commands.txt").write_text(f"# the output of a command, without its command\n\n{LEAVE_A_TRACE}\nsaved.txt\n")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "-f", "commands.txt"])
+    error = capsys.readouterr().err
+    assert exit_info.value.code == 2 and not (tmp_path / "ran").exists()
+    assert "commands.txt, line 4: saved.txt is a file, not a command: to draw it as the output of a command, write the command then @saved.txt\n" in error
+    assert "-f saved.txt" not in error  # the advice for a file given on the command line
+
+
 @pytest.mark.parametrize(
     "data", ["écho ❯ wörld\n@saved.txt\n".encode(), b"\xef\xbb\xbf" + "écho ❯ wörld\n@saved.txt\n".encode(), "écho ❯ wörld\r\n@saved.txt\r\n".encode("utf-16")]
 )
@@ -359,9 +389,11 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
         ),
         (["-o", "x.png"], 2, "give a command, or a file of commands with -f"),
         (["-o", "x.png", "-f", "comments.txt"], 2, "comments.txt lists no command"),
-        (["-o", "x.png", "-f", "commands.txt"], 2, "@more.txt must come right after the command whose output it holds"),
+        (["-o", "x.png", "-f", "commands.txt"], 2, "commands.txt, line 3: @more.txt must come right after the command whose output it holds"),
+        (["-o", "x.png", "-f", "commands.txt", "-f", "comments.txt"], 2, "comments.txt lists no command"),
         (["-o", "x.png", "-f", "missing.txt", LEAVE_A_TRACE], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
-        (["-o", "x.png", "-f", "program.bin", LEAVE_A_TRACE], "pyclishot: error: cannot read the commands of program.bin: it is not a text file", ""),
+        (["-o", "x.png", "-f", "program.bin", LEAVE_A_TRACE], "pyclishot: error: cannot read the commands of program.bin: it is not a text file in UTF-8", ""),
+        (["-o", "x.png", "-f", "latin1.txt"], "pyclishot: error: cannot read the commands of latin1.txt: it is not a text file in UTF-8", ""),
         (["-o", "x.png", LEAVE_A_TRACE, "cmd", "@missing.txt"], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
         (["-o", "missing/x.png", LEAVE_A_TRACE], "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/x.svg")), ""),
         (
@@ -377,6 +409,7 @@ def test_errors_are_reported_without_a_traceback_and_before_anything_runs(tmp_pa
     (tmp_path / "comments.txt").write_text("# nothing to run\n\n")
     (tmp_path / "commands.txt").write_text(f"{LEAVE_A_TRACE}\n@saved.txt\n@more.txt\n")
     (tmp_path / "program.bin").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x7fELF\0\0\n")
+    (tmp_path / "latin1.txt").write_bytes(LEAVE_A_TRACE.encode() + b"\necho caf\xe9\n")
     (tmp_path / "taken.svg").mkdir()
     (tmp_path / "photo.png").mkdir()
     with pytest.raises(SystemExit) as exit_info:
