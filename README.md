@@ -52,32 +52,6 @@ To put several commands in one window, give them one after the other:
 pyclishot -o repo.png "git status --short" "git log --oneline -3"
 ```
 
-### Draw an output you saved
-
-To draw an output without running its command, put `@` and the name of the file that holds the output after the command:
-
-```bash
-pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
-    --highlight ghcr.io/pennyw0rth/netexec \
-    "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt \
-    "docker run --rm -it -v nxc:/root/.nxc ghcr.io/pennyw0rth/netexec" @run.ansi
-```
-
-<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/docker/docker.png"
-     width="100%" alt="A docker pull and a docker run drawn in one window by pyclishot">
-
-Each command is drawn on a line of its own, after a green `❯`. `--highlight` shows a part of these lines in cyan: here, the name of the image in both.
-
-Use this for a command you cannot run again, for an output that comes from another machine, or to edit the output first. One window can mix commands that run and commands with a saved output. The files of all the pictures of this page are in [`examples/`](https://github.com/mpgn/pyclishot/tree/main/examples).
-
-Most programs turn their colors off when their output goes to a file. To save an output with its colors, use one of these:
-
-- the program's own option, such as `--color=always` for git, ls and grep;
-- the `FORCE_COLOR` variable, which many tools read: `FORCE_COLOR=1 mytool > out.ansi 2>&1`;
-- a pseudo-terminal: `script -qc 'mytool' /dev/null > out.ansi` on Linux, `script -q out.ansi mytool` on macOS.
-
-To shorten a long output, delete lines from the file and leave a line that holds only `…` where you cut: it is drawn dimmed.
-
 ### Commands from a file
 
 When the commands are many or long, write them in a file, one per line, and give the file with `-f`:
@@ -98,7 +72,7 @@ pyclishot -o repo.png -f commands.txt
 This draws the same picture as `pyclishot -o repo.png "git status --short" "git log --oneline -3" "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt`:
 
 - A line is a command as you type it at your prompt, with no quotes around it. The spaces at its start and at its end are dropped. A command takes one line: it cannot go on at the next one.
-- A line that starts with `@` names the file that holds the output of the command above it, which is a command of the same file. Like a name on the command line, it is looked for from the current directory.
+- A line that starts with `@` names the file that holds the output of the command above it, which is a command of the same file. Like a name on the command line, it is looked for from the current directory. “Draw an output you saved”, below, tells what such a file is for.
 - Blank lines and lines that start with `#` are skipped.
 - Commands that you also give on the command line come after those of the file, wherever you write `-f`.
 - To read several files one after the other, give `-f` several times.
@@ -112,7 +86,7 @@ The picture shows all that the command printed, so a long output makes a tall pi
 - draw the first lines only: `pyclishot -o help.png --head 20 "mytool --help"` stops after 20 lines of output and marks the cut with a dimmed `…`. The command still runs to its end, with its colors: there is no pipe to `head` to take them away;
 - or the last ones with `--tail 20`, or both ends: `--head 5 --tail 10` draws the first 5 lines, a `…`, then the last 10;
 - make the terminal narrower with `--cols 90`: programs that fit their output to the terminal print shorter lines, and a line that is longer still goes on at the next one;
-- to cut somewhere else, save the output, delete lines from the file, and draw it with `@FILE`.
+- to cut somewhere else, save the output, delete lines from the file, and draw it with `@FILE`: see “Draw an output you saved”, below.
 
 ```bash
 pyclishot -o pytest.png --cols 110 --head 6 --tail 3 "pytest --no-header -v tests/test_svg.py"
@@ -212,6 +186,32 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8"
      width="70%" alt="The output of git log drawn by pyclishot in a window that has no title bar">
 
 `-t` and `--social` write in the title bar: `pyclishot` refuses them with `--no-topbar`.
+
+### Draw an output you saved
+
+To draw an output without running its command, put `@` and the name of the file that holds the output after the command:
+
+```bash
+pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
+    --highlight ghcr.io/pennyw0rth/netexec \
+    "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt \
+    "docker run --rm -it -v nxc:/root/.nxc ghcr.io/pennyw0rth/netexec" @run.ansi
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/docker/docker.png"
+     width="100%" alt="A docker pull and a docker run drawn in one window by pyclishot">
+
+Each command is drawn on a line of its own, after a green `❯`. `--highlight` shows a part of these lines in cyan: here, the name of the image in both.
+
+Use this for a command you cannot run again, for an output that comes from another machine, or to edit the output first. One window can mix commands that run and commands with a saved output. The files of all the pictures of this page are in [`examples/`](https://github.com/mpgn/pyclishot/tree/main/examples).
+
+Most programs turn their colors off when their output goes to a file. To save an output with its colors, use one of these:
+
+- the program's own option, such as `--color=always` for git, ls and grep;
+- the `FORCE_COLOR` variable, which many tools read: `FORCE_COLOR=1 mytool > out.ansi 2>&1`;
+- a pseudo-terminal: `script -qc 'mytool' /dev/null > out.ansi` on Linux, `script -q out.ansi mytool` on macOS.
+
+To shorten a long output, delete lines from the file and leave a line that holds only `…` where you cut: it is drawn dimmed.
 
 ### Options
 
