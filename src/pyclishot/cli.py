@@ -11,12 +11,12 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from . import __version__
+from . import __version__, colors
 from .render import png_size, svg_to_png
 from .run import handled, run, show
 from .svg import build_svg
-from .terminal import window
-from .theme import THEMES
+from .terminal import windows
+from .theme import ANSI, THEMES, Theme, light, recolored
 
 MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time grow with the pixel count
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
@@ -25,12 +25,13 @@ WIDEST = 210  # without --cols, a line longer than the terminal widens the windo
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 
-USAGE = "%(prog)s -o FILE [-t TITLE] [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
   pyclishot -o scan.png -t "nmap - lab" "nmap -sV 10.0.0.5" @scan.txt
   pyclishot -o demo.png -f commands.txt
+  pyclishot -o fix.png -t "before" "pytest -q" @before.txt -t "after" "pytest -q" @after.txt
 """
 
 
@@ -49,7 +50,8 @@ def positive(kind: Callable[[str], float], name: str, most: float = math.inf) ->
     return convert
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(part: bool = False) -> argparse.ArgumentParser:
+    """The parser of the command line. With `part`, the one of a part of it, which gives the commands of one window: -o may be in another part."""
     p = argparse.ArgumentParser(
         prog="pyclishot",
         usage=USAGE,
@@ -57,7 +59,9 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("-o", "--out", required=True, metavar="FILE", help="output PNG, an SVG is written next to it (with a .svg name, only the SVG is written)")
+    p.add_argument(
+        "-o", "--out", required=not part, metavar="FILE", help="output PNG, an SVG is written next to it (with a .svg name, only the SVG is written)"
+    )
     p.add_argument(
         "-f",
         "--file",
@@ -70,7 +74,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-t",
         "--title",
-        help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command, or the title that the terminal of --theme has)',
+        action="append",
+        default=[],
+        help='window title, e.g. "git - log": the part after " - " is cyan (default: the first command, or the title that the terminal of --theme has). '
+        "Given again, it opens another window under the first one, with this title and the commands that follow it: "
+        "all the windows are in one picture",
     )
     p.add_argument(
         "-H",
@@ -89,6 +97,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="fix the width of the terminal at N columns: the commands see it, and a longer line goes on at the next line "
         f"(default: the commands see {COLS} columns, and a longer line widens the window instead, up to {WIDEST} columns)",
     )
+    # --colors came after --cols: the short forms that meant --cols until then would be refused as ambiguous, and a script that has one would stop working
+    p.add_argument("--col", "--co", "--c", dest="cols", type=positive(int, "integer", MAX_COLS), metavar="N", help=argparse.SUPPRESS)
     p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
     p.add_argument(
         "--theme",
@@ -100,6 +110,18 @@ def build_parser() -> argparse.ArgumentParser:
         "Each has its title bar, its prompt before a command and its colors; the commands still run in your own shell",
     )
     p.add_argument("--light", action="store_true", help="draw a light window: dark text on white")
+    p.add_argument(
+        "--colors",
+        metavar="terminal|FILE",
+        help="draw the window with the colors of a terminal in place of the ones of --theme: the color of its text, the one of its background "
+        'and its 16 colors. "terminal" asks the terminal that pyclishot runs in; FILE is a file of colors, as --save-colors writes it. '
+        "The title bar and the prompt stay the ones of --theme, and the window is light when that background is lighter than that text (not with --light)",
+    )
+    p.add_argument(
+        "--save-colors",
+        metavar="FILE",
+        help="with --colors, write the colors of the picture in FILE: --colors FILE then draws with them where there is no terminal to ask",
+    )
     p.add_argument(
         "--no-background",
         dest="background",
@@ -232,12 +254,45 @@ def record(command: str, cols: int) -> str:
 
 def writable(path: Path) -> None:
     """Stop here if the file `path` cannot be written, rather than once the commands have run."""
-    if not path.parent.is_dir():
+    # os.path and not the Path: for a folder that nobody may look into, the Path of Python 3.13 and before raises where os.path answers no
+    if not os.path.isdir(path.parent):
         fail(f"cannot write {path}: {path.parent} is not a directory")
-    if path.is_dir():
+    if os.path.isdir(path):
         fail(f"cannot write {path}: it is a directory")
-    if not os.access(path if path.exists() else path.parent, os.W_OK):
+    if not os.access(path if os.path.exists(path) else path.parent, os.W_OK):
         fail(f"cannot write {path}: permission denied")
+
+
+def one_file(path: Path, other: Path) -> bool:
+    """Whether the two paths name one file, so that what is written to one replaces the other: a link is followed, and a second name of a file is seen."""
+    try:
+        return path.resolve() == other.resolve() or (path.exists() and other.exists() and path.samefile(other))
+    except (OSError, RuntimeError):  # links that go round (a RuntimeError before Python 3.13), a current directory that is gone: the write says it
+        return False
+
+
+def colored(name: str, source: str, keep: Path | None) -> Theme:
+    """The theme `name` with the colors of the terminal that pyclishot runs in, or with those of the file `source`.
+
+    The window is the light one of the theme when the background of these colors is brighter than their text. A color that the
+    terminal did not give is the one of the theme. With `keep`, the colors of the picture are written in that file.
+    """
+    try:
+        found = colors.asked() if source == "terminal" else colors.read(source)
+    except colors.Refused as e:
+        fail(str(e))
+    theme = THEMES[name][light(found.foreground, found.background)]
+    missing = [str(number) for number, color in enumerate(found.palette) if color is None]
+    if missing:
+        which = "its 16 colors" if len(missing) == 16 else f"{len(missing)} of its 16 colors ({', '.join(missing)})"
+        warn(f"pyclishot: the terminal did not give {which}: the ones of the theme {name} are drawn in their place")
+    palette = [color or theme.shade(ANSI[number]) for number, color in enumerate(found.palette)]
+    if keep is not None:
+        try:
+            keep.write_text(colors.text(colors.Colors(found.foreground, found.background, palette)), encoding="utf-8", newline="\n")
+        except OSError as e:
+            fail(f"cannot write {keep}: {e.strerror}")
+    return recolored(theme, found.foreground, found.background, palette)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -250,22 +305,81 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit(130) from None
 
 
+def parsed(parser: argparse.ArgumentParser, words: Sequence[str]) -> argparse.Namespace:
+    """The options and the commands of `words`: a command may come after an option as well as before it.
+
+    What follows two dashes is a command, whatever it looks like. The parser does not get these words: before Python 3.12,
+    it forgets the two dashes that come right after an option, and reads what follows as options.
+    """
+    end = words.index("--") if "--" in words else len(words)
+    args = parser.parse_intermixed_args(words[:end])
+    args.blocks = [*args.blocks, *words[end + 1 :]]
+    return args
+
+
+def titles_at(words: Sequence[str]) -> list[int]:
+    """Where the command line gives a title: the place of each word that is -t or --title, or that starts with one of them.
+
+    These are the words that the parser reads as this option, with its value in the same word (-tTITLE, --title=TITLE) or in the next one.
+    """
+    places = []
+    for place, word in enumerate(words):
+        if word == "--":  # what follows is a command, whatever it looks like
+            break
+        name = word.partition("=")[0]
+        # --ti is the shortest name that only --title starts with; one dash and a t is -t, with or without the title after it
+        if (len(name) >= len("--ti") and "--title".startswith(name)) or (word.startswith("-t") and not word.startswith("--")):
+            places.append(place)
+    return places
+
+
+def per_window(parser: argparse.ArgumentParser, words: Sequence[str], args: argparse.Namespace) -> list[argparse.Namespace]:
+    """The files of commands and the commands of each window, in the order of the windows.
+
+    The first -t gives its title to the first window, wherever it is written. Each -t after it opens a window: the commands
+    and the -f that follow it are those of that window, up to the next -t. What comes before the second -t is for the first window.
+    """
+    if len(args.title) < 2:
+        return [args]
+    places = titles_at(words)
+    if len(places) != len(args.title):  # a way to write the option that is not known here
+        parser.error("cannot tell where each window starts: write each title as -t TITLE")
+    starts = [0, *places[1:]]
+    alone = build_parser(part=True)
+    return [parsed(alone, words[start:end]) for start, end in zip(starts, [*starts[1:], len(words)], strict=True)]
+
+
 def draw(argv: Sequence[str] | None) -> None:
     parser = build_parser()
-    args = parser.parse_intermixed_args(argv)  # a command may come after an option as well as before it
-    sources: list[list[tuple[str, str | None]]] = []
-    for path in args.file:  # the commands of the files come first, in the order of the files
-        lines = listed(path)
-        if not lines:
-            parser.error(f"{path} lists no command")
-        sources.append(lines)
-    sources.append([(item, None) for item in args.blocks])
-    blocks = [block for items in sources for block in parse_blocks(parser, items)]  # source by source: an @FILE does not reach a command of another file
+    words = sys.argv[1:] if argv is None else list(argv)
+    args = parsed(parser, words)
+    args.title = ["--" if title == [] else title for title in args.title]  # the parser of Python 3.10 takes "--" out of the value of an option
+    groups: list[list[tuple[str, str | None, str]]] = []  # the blocks of each window
+    for number, part in enumerate(per_window(parser, words, args)):
+        sources: list[list[tuple[str, str | None]]] = []
+        for path in part.file:  # the commands of the files come first, in the order of the files
+            lines = listed(path)
+            if not lines:
+                parser.error(f"{path} lists no command")
+            sources.append(lines)
+        sources.append([(item, None) for item in part.blocks])
+        group = [block for items in sources for block in parse_blocks(parser, items)]  # source by source: an @FILE does not reach a command of another file
+        if not group and len(args.title) > 1:
+            parser.error(
+                f"the window {args.title[number]!r} has no command: the first -t gives its title to the first window, "
+                "and each -t after it opens another window, with the commands that follow it"
+            )
+        groups.append(group)
+    blocks = [block for group in groups for block in group]
     if not blocks:
         parser.error("give a command, or a file of commands with -f")
-    for option, given in (("-t", args.title is not None), ("--social", bool(args.social))):
+    for option, given in (("-t", bool(args.title)), ("--social", bool(args.social))):
         if given and not args.topbar:
             parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
+    if args.colors is not None and args.light:
+        parser.error("--light and --colors do not go together: the window is light when the background of these colors is lighter than their text")
+    if args.save_colors is not None and args.colors is None:
+        parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
     out = Path(args.out)
     kind = out.suffix.lower()
     if kind not in (".png", ".svg"):
@@ -273,7 +387,10 @@ def draw(argv: Sequence[str] | None) -> None:
     svg_path = out if kind == ".svg" else out.with_suffix(".svg")
 
     # what can fail is checked before a command runs
-    for path in dict.fromkeys([svg_path, out]):
+    keep = None if args.save_colors is None else Path(args.save_colors)
+    if keep is not None and any(one_file(keep, path) for path in (svg_path, out)):  # the picture would be written over the colors
+        parser.error(f"--save-colors {keep} is a file of the picture: give the colors a file of their own")
+    for path in dict.fromkeys([svg_path, out, *([] if keep is None else [keep])]):
         writable(path)
     outputs: list[str | None] = []
     for _, path, where in blocks:
@@ -281,14 +398,25 @@ def draw(argv: Sequence[str] | None) -> None:
             outputs.append(None if path is None else saved(Path(path).read_bytes()))  # bytes: text mode would turn the carriage returns into line feeds
         except OSError as e:
             fail(f"{where}cannot read {path}: {e.strerror}")
+    # the terminal is asked for its colors before a command writes on it
+    theme = THEMES[args.theme][args.light] if args.colors is None else colored(args.theme, args.colors, keep)
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
-    shown = [(command, record(command, cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)]
+    played = iter([(command, record(command, cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)])
+    shown = [[next(played) for _ in group] for group in groups]  # window by window, once the commands have run in the order of the command line
 
-    theme = THEMES[args.theme][args.light]
-    lines = window(shown, args.highlight, cols, args.head, args.tail, widest, theme)
+    first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)
     # by default the title of the terminal that the theme looks like, or the first command on one line: it is cut to the width of the window
-    title = (theme.style.title or " ".join(blocks[0][0].split())) if args.title is None else args.title
-    svg, width, height = build_svg(lines, title, fit=args.title is None, theme=theme, background=args.background, social=args.social, title_bar=args.topbar)
+    title = args.title[0] if args.title else theme.style.title or " ".join(blocks[0][0].split())
+    svg, width, height = build_svg(
+        first,
+        title,
+        fit=not args.title,
+        theme=theme,
+        background=args.background,
+        social=args.social,
+        title_bar=args.topbar,
+        below=list(zip(others, args.title[1:], strict=True)),
+    )
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:

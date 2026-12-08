@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window
+from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window, windows
 from pyclishot.theme import (
     BASH,
     BLUE,
@@ -17,6 +17,7 @@ from pyclishot.theme import (
     GREEN,
     JOINT,
     KALI,
+    LIGHT,
     MAC_BROWN,
     NAME,
     NUMBER,
@@ -27,6 +28,7 @@ from pyclishot.theme import (
     RED,
     WHITE,
     YELLOW,
+    recolored,
 )
 
 CAPTURES = Path(__file__).parent / "captures"
@@ -666,6 +668,60 @@ def test_only_the_last_lines_of_an_output_or_both_ends_are_shown_when_asked():
     assert texts(head=3, tail=4) == ["1", "2", "3", "…", "6", "7", "8"]  # one blank line is missing
     assert texts("1\n2\n…\n4\n5\n", head=1, tail=2) == ["1", "…", "4", "5"]  # the mark of an output that was cut there by hand is not doubled
     assert window([("cmd", "1\n2\n3\n")], tail=1)[1] == [("…", DIM, False)]
+
+
+def test_the_windows_of_a_picture_cut_a_long_command_where_the_longest_line_of_all_of_them_ends():
+    def texts(lines):
+        return ["".join(text for text, _, _ in line) for line in lines]
+
+    long = "z" * 60  # 62 columns with its prompt: more than the widest width, which is 50 here
+    one, two = windows([[(long, "ok\n")], [("b", "y" * 30 + "\n")]], cols=20, widest=50)
+    # the other window has a line of 30 columns, and the two are as wide: the command goes on at the next line there
+    assert texts(one) == ["❯ " + "z" * 28, "z" * 30, "z" * 2, "ok"] and texts(two) == ["❯ b", "y" * 30]
+    assert texts(window([(long, "ok\n")], cols=20, widest=50)) == ["❯ " + "z" * 18, "z" * 20, "z" * 20, "z" * 2, "ok"]  # alone, after its 20 columns
+    # the rest is what each window is alone: its blocks with a blank line between them, and the lines that are kept of each output
+    groups = [[("a", "1\n2\n3\n"), ("b", "4\n")], [("c", "5\n6\n7\n")]]
+    assert windows(groups, ["a"], head=1, theme=KALI) == [window(group, ["a"], head=1, theme=KALI) for group in groups]
+    assert [texts(lines) for lines in windows(groups, tail=1)] == [["❯ a", "…", "3", "", "❯ b", "4"], ["❯ c", "…", "7"]]
+
+
+def test_with_the_16_colors_of_a_terminal_a_program_gets_the_very_color_that_it_asks_for():
+    palette = [f"#0000{number:02x}" for number in range(16)]
+
+    def colors(raw):
+        return [color for _, color, _ in output_lines(raw + "\n", 80, palette=palette)[0]]
+
+    written = "\x1b[{}mx\x1b[0m"
+    assert colors("".join(written.format(code) for code in range(30, 38))) == palette[:8]
+    assert colors("".join(written.format(code) for code in range(90, 98))) == palette[8:]  # a bright color is not the normal one
+    assert colors("".join(written.format(f"38;5;{number}") for number in range(16))) == palette
+    assert colors(written.format("38;5;16") + written.format("38;5;255") + written.format("38;2;1;2;3")) == ["#000000", "#eeeeee", "#010203"]  # as they are
+    # a dim text keeps the color that it has, the white of the terminal too; one that has no color is gray
+    assert colors(written.format("2;31") + written.format("2;37") + written.format("2")) == [DIMMED + palette[1], DIMMED + palette[7], DIM]
+    assert colors(written.format("31;39")) == [None]
+    # a line too long for the terminal is written again on a wider one, which has the same colors
+    assert output_lines("\x1b[91m" + "x" * 30 + "\n", 20, widest=50, palette=palette) == [[("x" * 30, palette[9], False)]]
+    # without them, the 16 colors are the names that each theme has a shade of
+    assert [color for _, color, _ in output_lines(written.format(31) + written.format(91) + "\n", 80)[0]] == [RED]
+    # the theme of a window gives them to the screen of each output; what pyclishot colors itself keeps its name
+    pale = [f"#ffff{number:02x}" for number in range(16)]
+    theme = recolored(KALI, "#ffffff", "#000000", pale)
+    one, two = windows([[("a", written.format(31) + " https://example.com\n")], [("b", written.format(92) + "\n")]], theme=theme)
+    assert one[-1] == [("x", pale[1], False), (" ", None, False), ("https://example.com", BLUE, False)] and two[-1] == [("x", pale[10], False)]
+
+
+def test_a_url_or_a_handle_keeps_the_color_of_the_text_where_the_one_of_the_terminal_is_hard_to_read():
+    said = [[("echo", "see https://example.com and @me\n")]]
+    colored = [("see ", None, False), ("https://example.com", BLUE, False), (" and ", None, False), ("@me", PURPLE, False)]
+    # the colors of xterm: on its black window, its blue has a contrast of 2.2 and its purple one of 4.5
+    xterm = ["#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cdcd", "#e5e5e5"]
+    xterm += ["#7f7f7f", "#ff0000", "#00ff00", "#ffff00", "#5c5cff", "#ff00ff", "#00ffff", "#ffffff"]
+    assert windows(said, theme=recolored(DARK, "#ffffff", "#000000", xterm))[0][-1] == [("see https://example.com and ", None, False), ("@me", PURPLE, False)]
+    assert windows(said, theme=recolored(LIGHT, "#000000", "#ffffff", xterm))[0][-1] == colored  # on white, this blue is read well
+    dark_purple = [*xterm[:5], "#330033", *xterm[6:]]
+    assert windows(said, theme=recolored(DARK, "#ffffff", "#000000", dark_purple))[0][-1] == [("see https://example.com and @me", None, False)]
+    for theme in (DARK, LIGHT, KALI):  # the colors of a theme are made for its window
+        assert windows(said, theme=theme)[0][-1] == colored
 
 
 def test_window_separates_blocks_with_a_blank_line():

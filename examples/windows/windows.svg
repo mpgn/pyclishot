@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1168" height="708" viewBox="0 0 1168 708" font-family="'DejaVu Sans Mono',monospace">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070b"/><stop offset="1" stop-color="#120b24"/></linearGradient>
+</defs>
+<rect width="1168" height="708" fill="url(#bg)"/>
+<g fill="none" stroke="#8957e5" stroke-width="2">
+<rect x="53" y="63" width="1062" height="430" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="1066" height="434" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="1070" height="438" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="1074" height="442" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="1078" height="446" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="1082" height="450" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="1086" height="454" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="1090" height="458" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="1094" height="462" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="1098" height="466" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="1102" height="470" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="1106" height="474" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="1110" height="478" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="1114" height="482" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="1118" height="486" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="1122" height="490" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="1126" height="494" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="1130" height="498" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="1134" height="502" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="1138" height="506" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="1142" height="510" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="1146" height="514" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="1150" height="518" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="1080" height="448" rx="12" fill="#0d1117"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h1056a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="78" x2="1124" y2="78" stroke="#21262d"/>
+<rect x="44" y="44" width="1080" height="448" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="61.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="61.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="61.0" r="6" fill="#56d364"/>
+<text x="134" y="65.5" font-size="12.5" fill="#aab2bc">pytest - <tspan fill="#39c5cf">before the fix</tspan></text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">pytest -q</tspan></text>
+<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#56d364">.</tspan><tspan fill="#f85149">F                                                                                                               [100%]</tspan></text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">======================================================= FAILURES =======================================================</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">______________________________________ test_the_spaces_around_a_title_are_dropped ______________________________________</tspan></text>
+<text x="74" y="226" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">    </tspan><tspan fill="#58a6ff">def</tspan><tspan fill="#6e7681"> </tspan><tspan fill="#56d364">test_the_spaces_around_a_title_are_dropped</tspan><tspan fill="#c9d1d9">():</tspan></text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">&gt;       </tspan><tspan fill="#58a6ff">assert</tspan><tspan fill="#c9d1d9"> slug(</tspan><tspan fill="#e3b341">&quot; Hello World &quot;</tspan><tspan fill="#c9d1d9">) == </tspan><tspan fill="#e3b341">&quot;hello-world&quot;</tspan></text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">E       AssertionError: assert &#x27;-hello-world-&#x27; == &#x27;hello-world&#x27;</tspan></text>
+<text x="74" y="292" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">E</tspan></text>
+<text x="74" y="314" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">E         </tspan><tspan fill="#f85149">- hello-world</tspan></text>
+<text x="74" y="336" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">E         </tspan><tspan fill="#56d364" font-weight="bold">+ -hello-world-</tspan></text>
+<text x="74" y="358" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">E         ? +           +</tspan></text>
+<text x="74" y="402" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">test_slug.py</tspan><tspan fill="#c9d1d9">:9: AssertionError</tspan></text>
+<text x="74" y="424" font-size="14" xml:space="preserve"><tspan fill="#39c5cf" font-weight="bold">=============================================== short test summary info ================================================</tspan></text>
+<text x="74" y="446" font-size="14" xml:space="preserve"><tspan fill="#f85149">FAILED</tspan><tspan fill="#c9d1d9"> test_slug.py::</tspan><tspan fill="#c9d1d9" font-weight="bold">test_the_spaces_around_a_title_are_dropped</tspan><tspan fill="#c9d1d9"> - AssertionError: assert &#x27;-hello-world-&#x27; == &#x27;hello-world&#x27;</tspan></text>
+<text x="74" y="468" font-size="14" xml:space="preserve"><tspan fill="#f85149" font-weight="bold">1 failed</tspan><tspan fill="#c9d1d9">, </tspan><tspan fill="#56d364">1 passed</tspan><tspan fill="#f85149"> in 0.07s</tspan></text>
+<g fill="none" stroke="#8957e5" stroke-width="2">
+<rect x="53" y="543" width="1062" height="122" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="541" width="1066" height="126" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="539" width="1070" height="130" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="537" width="1074" height="134" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="535" width="1078" height="138" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="533" width="1082" height="142" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="531" width="1086" height="146" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="529" width="1090" height="150" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="527" width="1094" height="154" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="525" width="1098" height="158" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="523" width="1102" height="162" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="521" width="1106" height="166" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="519" width="1110" height="170" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="517" width="1114" height="174" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="515" width="1118" height="178" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="513" width="1122" height="182" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="511" width="1126" height="186" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="509" width="1130" height="190" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="507" width="1134" height="194" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="505" width="1138" height="198" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="503" width="1142" height="202" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="501" width="1146" height="206" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="499" width="1150" height="210" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="524" width="1080" height="140" rx="12" fill="#0d1117"/>
+<path d="M44,558v-22a12,12 0 0 1 12,-12h1056a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="558" x2="1124" y2="558" stroke="#21262d"/>
+<rect x="44" y="524" width="1080" height="140" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="541.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="541.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="541.0" r="6" fill="#56d364"/>
+<text x="134" y="545.5" font-size="12.5" fill="#aab2bc">pytest - <tspan fill="#39c5cf">after the fix</tspan></text>
+<text x="74" y="596" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">pytest -q</tspan></text>
+<text x="74" y="618" font-size="14" xml:space="preserve"><tspan fill="#56d364">..                                                                                                               [100%]</tspan></text>
+<text x="74" y="640" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">2 passed</tspan><tspan fill="#56d364"> in 0.01s</tspan></text>
+</svg>

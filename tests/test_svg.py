@@ -24,10 +24,13 @@ from pyclishot.theme import (
     LIGHT,
     MUTED,
     POWERSHELL,
+    PURPLE,
     RED,
     THEMES,
     WHITE,
+    YELLOW,
     luminance,
+    recolored,
 )
 
 CYAN_SHADE, GREEN_SHADE, MUTED_SHADE, RED_SHADE, WHITE_SHADE = (DARK.shade(color) for color in (CYAN, GREEN, MUTED, RED, WHITE))
@@ -71,6 +74,67 @@ def test_without_background_the_window_is_drawn_alone():
         return re.sub(r'\b(x|y|x1|y1|x2|y2|cx|cy)="[\d.]+"|d="M[\d.]+,[\d.]+', "", window)  # not the radius of the corners, rx
 
     assert placeless(with_it[with_it.index('<rect x="44"') :]) == placeless(svg[svg.index('<rect x="0.5"') :])
+
+
+def test_the_windows_of_a_picture_are_one_under_the_other_on_one_canvas_and_as_wide_as_the_widest():
+    first, second = [[("short", None, False)]], [[("x" * 80, None, False)], [("more", None, False)]]
+    svg, width, height = build_svg(first, "one", below=[(second, "two - of them")])
+    # 80 columns give the width; the windows are 96 and 118 high, 32 apart, in a margin of 44
+    assert (width, height) == (round(80 * 14 * 0.602 + 60) + 88, 44 + 96 + 32 + 118 + 44)
+    assert texts(svg) == ["one", "short", "two - of them", "x" * 80, "more"]
+    document = minidom.parseString(svg)
+    rects = document.getElementsByTagName("rect")
+    assert [rect.getAttribute("fill") for rect in rects].count("url(#bg)") == 1 and len(document.getElementsByTagName("linearGradient")) == 1
+    frames = [[rect.getAttribute(name) for name in ("x", "y", "width", "height")] for rect in rects if rect.getAttribute("fill") == DARK.window]
+    assert frames == [["44", "44", str(width - 88), "96"], ["44", "172", str(width - 88), "118"]]
+    # each window has its glow, its three dots and its title, whose part after the dash is cyan; its lines start under its own bar
+    assert svg.count(f'<g fill="none" stroke="{DARK.shadow}"') == 2 and len(document.getElementsByTagName("circle")) == 6
+    assert f'<tspan fill="{CYAN_SHADE}">of them</tspan>' in svg
+    assert '<text x="74" y="116" font-size="14"' in svg and '<text x="74" y="244" font-size="14"' in svg and '<text x="74" y="266" font-size="14"' in svg
+
+
+def test_the_handle_is_written_on_the_first_window_of_a_picture_only():
+    lines = [[("short", None, False)]]
+    svg, _, _ = build_svg(lines, "one", social="@you", below=[(lines, "two"), (lines, "three")])
+    assert texts(svg) == ["one", "@you", "short", "two", "short", "three", "short"]
+
+
+def test_without_background_a_picture_of_two_windows_has_nothing_between_them():
+    lines = [[("short", None, False)]]
+    svg, width, height = build_svg(lines, "one", background=False, below=[(lines, "two")])
+    assert (width, height) == (567, 96 + 32 + 96 + 1)
+    assert "url(#bg)" not in svg and "<linearGradient" not in svg and "stroke-opacity" not in svg  # no canvas, no glow
+    assert svg.count('<rect x="0.5" y="0.5" width="566" height="96" rx="12"') == 2 and svg.count('<rect x="0.5" y="128.5" width="566" height="96" rx="12"') == 2
+    assert texts(svg) == ["one", "short", "two", "short"]
+
+
+@pytest.mark.parametrize("theme", [LIGHT, KALI, KALI_LIGHT, BASH], ids=["mac-light", "kali", "kali-light", "bash"])
+def test_each_window_of_a_picture_is_the_one_of_the_theme(theme):
+    lines = [[("short", GREEN, False)]]
+    svg, _, _ = build_svg(lines, "one", theme=theme, below=[(lines, "two")])
+    assert svg.count(f'rx="12" fill="{theme.window}"/>') == 2 and svg.count(f'fill="{theme.title_bar}"/>') == 2
+    assert svg.count(f'<tspan fill="{theme.shade(GREEN)}">short</tspan>') == 2
+    assert svg.count("<circle") == (6 if theme.style.buttons != "flat" else 0)  # the dots or the round buttons of each bar
+    # where the title of the theme is in the bar, it is in the bar of each window: at the same place from left to right
+    places = re.findall(rf'<text x="([\d.]+)" y="[\d.]+" font-size="12.5" fill="{theme.shade(MUTED)}"', svg)
+    assert len(places) == 2 and len(set(places)) == 1
+
+
+def test_without_title_bar_each_window_of_a_picture_starts_with_its_lines():
+    lines = [[("short", None, False)]]
+    svg, _, height = build_svg(lines, "one", title_bar=False, below=[(lines, "two")])
+    assert texts(svg) == ["short", "short"] and "<circle" not in svg
+    assert height == 44 + 58 + 32 + 58 + 44  # 20 over the line, the line of 22, 16 under it
+
+
+def test_titles_that_nobody_wrote_are_cut_to_the_width_that_the_lines_of_all_the_windows_give():
+    narrow, wide = [[("short", None, False)]], [[("x" * 100, None, False)]]
+    svg, width, _ = build_svg(narrow, "t" * 200, fit=True, below=[(wide, "u" * 200)])
+    assert width == round(100 * 14 * 0.602 + 60) + 88  # no title widened the windows
+    one, _, two, _ = texts(svg)
+    assert one == "t" * 103 + "…" and two == "u" * 103 + "…"  # the 903 of the window, less 90 and 30 at its ends, hold 104 characters of 7.525
+    alone = texts(build_svg(narrow, "t" * 200, fit=True)[0])[0]
+    assert alone == "t" * 58 + "…"  # in a window that is alone, the title has the room that its 60 columns give
 
 
 def test_without_title_bar_the_window_starts_with_its_lines():
@@ -225,6 +289,40 @@ def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_color
         assert (
             dark.brightest == 1 and contrast("#ffffff", light.window) < 1.05 and 4.4 < (luminance(*parts(light.window)) + 0.05) / (light.brightest + 0.05) < 4.6
         )
+
+
+DRACULA = ("#f8f8f2", "#282a36", ["#21222c", "#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd", "#f8f8f2", "#6272a4", "#ff6e6e", "#69ff94", "#ffffa5", "#d6acff", "#ff92df", "#a4ffff", "#ffffff"])  # fmt: skip
+PAPER = ("#586e75", "#fdf6e3", ["#073642", "#dc322f", "#859900", "#b58900", "#268bd2", "#d33682", "#2aa198", "#eee8d5", "#002b36", "#cb4b16", "#586e75", "#657b83", "#839496", "#6c71c4", "#93a1a1", "#fdf6e3"])  # fmt: skip
+
+
+@pytest.mark.parametrize(("foreground", "background", "palette"), [DRACULA, PAPER], ids=["dark", "light"])
+@pytest.mark.parametrize("name", list(THEMES))
+def test_a_theme_takes_the_colors_of_a_terminal_and_keeps_its_title_bar_and_its_prompt(name, foreground, background, palette):
+    light = luminance(*(int(background[i : i + 2], 16) / 255 for i in (1, 3, 5))) > 0.5
+    base = THEMES[name][light]
+    theme = recolored(base, foreground, background, palette)
+    assert (theme.window, theme.shade(None), theme.palette) == (background, foreground, tuple(palette))
+    assert (theme.style, theme.buttons) == (base.style, base.buttons)
+    # what pyclishot writes in a color has the one of the terminal: the green of a prompt, the cyan of a highlight
+    assert [theme.shade(color) for color in (RED, GREEN, YELLOW, BLUE, PURPLE, CYAN)] == palette[1:7]
+    # a color that a program chose is drawn as it is, a pale one on a light window too: the picture shows what the terminal shows
+    assert [theme.shade(color) for color in ("#ffffaa", "#000001", palette[15])] == ["#ffffaa", "#000001", palette[15]]
+    assert theme.shade(DIMMED + palette[1]) not in (palette[1], background)
+    # what a terminal has no color for can be told from the window, and what is written there can be read
+    assert theme.canvas[0] != background and theme.canvas[1] != background and theme.shadow == palette[4]
+    assert contrast(theme.border, background) > 1.2
+    assert (theme.title_bar == background) == (base.title_bar == base.window)
+    strongest, text, title, dim = (contrast(theme.shade(color), background) for color in (WHITE, FG, MUTED, DIM))
+    assert strongest >= text >= title > dim >= 3
+    # the title is a little grayer than the text where it is still easy to read in its bar, and has the color of the text if not
+    in_the_bar = contrast(theme.shade(MUTED), theme.title_bar)
+    assert (in_the_bar > 7 and title < text) if foreground == DRACULA[0] else theme.shade(MUTED) == foreground
+    # the window is drawn with these colors
+    svg, _, _ = build_svg([[("text", None, False), ("red", palette[9], True)]], "title", theme=theme)
+    assert (
+        f'rx="12" fill="{background}"/>' in svg and f'<tspan fill="{foreground}">text</tspan><tspan fill="{palette[9]}" font-weight="bold">red</tspan>' in svg
+    )
+    assert f'<stop offset="0" stop-color="{theme.canvas[0]}"/>' in svg
 
 
 def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors():

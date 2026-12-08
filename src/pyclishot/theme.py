@@ -1,6 +1,7 @@
 """Colors and geometry of the rendered terminal window."""
 
 import colorsys
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 # The colors that a text can have. A screen keeps their names, and each theme has its own shade of them.
@@ -24,6 +25,7 @@ Written = tuple[str | None, bool]  # how a text is written: its color (None: the
 DIMMED = "dim "
 FADE = 1 / 3
 READABLE = 3
+EASY = 7  # the contrast of a text that is easy to read, as the title of each theme is in its bar
 
 
 def luminance(red: float, green: float, blue: float) -> float:
@@ -32,10 +34,21 @@ def luminance(red: float, green: float, blue: float) -> float:
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
+def brightness(color: str) -> float:
+    """How bright the eye finds a color "#rrggbb", from 0 for black to 1 for white."""
+    return luminance(*(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)))
+
+
 def contrast(color: str, other: str) -> float:
     """How well a color "#rrggbb" is told from another one: 1 for the same color, 21 for black and white."""
-    dark, bright = sorted(luminance(*(int(c[i : i + 2], 16) / 255 for i in (1, 3, 5))) for c in (color, other))
+    dark, bright = sorted(brightness(c) for c in (color, other))
     return (bright + 0.05) / (dark + 0.05)
+
+
+def mixed(color: str, other: str, part: float) -> str:
+    """The color "#rrggbb" that is `part` of the way from a color to another one."""
+    here, there = ([int(c[i : i + 2], 16) for i in (1, 3, 5)] for c in (color, other))
+    return "#{:02x}{:02x}{:02x}".format(*(round(a + (b - a) * part) for a, b in zip(here, there, strict=True)))
 
 
 def dimmed(color: str | None) -> str:
@@ -48,21 +61,16 @@ def faded(color: str, window: str) -> str:
 
     It stops before that if the text would be hard to read there, and a color that is already hard to read is kept as it is.
     """
-    here, there = ([int(c[i : i + 2], 16) for i in (1, 3, 5)] for c in (color, window))
-
-    def at(part: float) -> str:
-        return "#{:02x}{:02x}{:02x}".format(*(round(a + (b - a) * part) for a, b in zip(here, there, strict=True)))
-
-    if contrast(at(FADE), window) >= READABLE:
-        return at(FADE)
+    if contrast(mixed(color, window, FADE), window) >= READABLE:
+        return mixed(color, window, FADE)
     near, far = 0.0, FADE  # the text can be read at `near`, or has its own color there, and cannot be read at `far`
     for _ in range(8):  # each step halves the range where the farthest color that can be read is
         part = (near + far) / 2
-        if contrast(at(part), window) >= READABLE:
+        if contrast(mixed(color, window, part), window) >= READABLE:
             near = part
         else:
             far = part
-    return at(near)
+    return mixed(color, window, near)
 
 
 def darkened(color: str, most: float) -> str:
@@ -110,6 +118,9 @@ class Theme:
     brightest: float = 1  # the most luminance of a color that a program chose: on a light window, a pale one cannot be read
     buttons: tuple[str, str, str] = BUTTONS  # of the title bar, from left to right; thin shapes have no color of their own
     style: Style = Style()  # the window of pyclishot; a style cannot be changed, so the themes may share one
+    # The 16 colors of a terminal, "#rrggbb" each, when the window has them: a program that asks for one of the 16 gets that one,
+    # as it is. None: the 16 are the names of ANSI, and each has the shade of the theme.
+    palette: tuple[str, ...] | None = None
 
     def shade(self, color: str | None) -> str:
         """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb".
@@ -293,6 +304,48 @@ MAC_BROWN_LIGHT = replace(
     separator="#fdfbf7",
     brightest=0.176,
 )  # fmt: skip
+
+
+def light(foreground: str, background: str) -> bool:
+    """Whether a window of that background, with a text of that color, is a light one: its background is the brighter of the two."""
+    return brightness(background) > brightness(foreground)
+
+
+def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[str]) -> Theme:
+    """The theme with the colors of a terminal: the color of its text, the one of its window, and its 16 colors, "#rrggbb" each.
+
+    The title bar, the buttons and the prompt stay the ones of `theme`. The text is drawn with the colors of the terminal as they are,
+    one that is hard to read there too: a picture shows what that terminal shows. A terminal has no color for what pyclishot draws
+    around the text: the title bar, the border, the canvas and the glow get colors that go with its window, its text and its blue.
+    """
+    accent = colors[4]  # the blue: the glow around the window, and a hint of it in the canvas
+    if light(foreground, background):  # the canvas keeps the color of the window, as the light windows of the themes do
+        canvas = (mixed(background, accent, 0.04), mixed(background, accent, 0.14))
+    else:  # a dark window: the canvas is darker still
+        canvas = (mixed(background, "#000000", 0.55), mixed(mixed(background, "#000000", 0.3), accent, 0.12))
+    # in most themes the title bar has a color of its own
+    title_bar, separator = (mixed(background, foreground, 0.07), mixed(background, foreground, 0.13)) if theme.title_bar != theme.window else (background,) * 2
+    muted = mixed(foreground, background, 0.2)  # the title: a little grayer than the text, where it is then as easy to read as in the themes
+    return replace(
+        theme,
+        shades={
+            FG: foreground,
+            # what pyclishot writes in the strongest color: the bright white of a terminal with a light window cannot be read there
+            WHITE: max(colors[15], foreground, key=lambda color: contrast(color, background)),
+            MUTED: muted if contrast(muted, title_bar) >= EASY else foreground,
+            DIM: faded(foreground, background),
+            RED: colors[1], GREEN: colors[2], YELLOW: colors[3], BLUE: colors[4], PURPLE: colors[5], CYAN: colors[6],
+        },
+        canvas=canvas,
+        shadow=accent,
+        window=background,
+        border=mixed(background, foreground, 0.22),
+        title_bar=title_bar,
+        separator=separator,
+        brightest=1,
+        palette=tuple(colors),
+    )  # fmt: skip
+
 
 THEMES = {
     "mac": (DARK, LIGHT),

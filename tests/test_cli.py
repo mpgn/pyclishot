@@ -1,6 +1,7 @@
 """The command line, end to end."""
 
 import importlib.util
+import json
 import os
 import re
 import signal
@@ -15,7 +16,8 @@ from PIL import Image, ImageChops, ImageStat
 
 from pyclishot import __version__, cli
 from pyclishot.cli import main
-from pyclishot.theme import BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, LIGHT, MUTED, THEMES, WHITE, YELLOW
+from pyclishot.colors import QUESTIONS, Colors
+from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, LIGHT, MUTED, THEMES, WHITE, YELLOW, recolored
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 GIT_OUTPUT = f"@{EXAMPLES / 'git/git.ansi'}"
@@ -28,6 +30,22 @@ DOCKER = [
 PYTEST = ["--cols", "110", "--head", "6", "--tail", "3", "pytest --no-header -v tests/test_svg.py", f"@{EXAMPLES / 'pytest/pytest.ansi'}"]
 UNICODE = ["-t", "Unicode support - emoji, accents, 日本語, 한국어", "./build-docs.sh", f"@{EXAMPLES / 'unicode/docs.ansi'}"]
 GREP = ['git grep -n "^def " src/pyclishot/cli.py', f"@{EXAMPLES / 'grep/grep.ansi'}"]  # lines longer than the terminal
+WINDOWS = [
+    "-t", "pytest - before the fix", "pytest -q", f"@{EXAMPLES / 'windows/before.ansi'}",
+    "-t", "pytest - after the fix", "pytest -q", f"@{EXAMPLES / 'windows/after.ansi'}",
+]  # fmt: skip
+DRACULA = EXAMPLES / "git/dracula.json"  # the colors of a terminal with a dark window
+PAPER = {
+    "foreground": "#586e75",
+    "background": "#fdf6e3",
+    "colors": ["#073642", "#dc322f", "#859900", "#b58900", "#268bd2", "#d33682", "#2aa198", "#eee8d5"]
+    + ["#002b36", "#cb4b16", "#586e75", "#657b83", "#839496", "#6c71c4", "#93a1a1", "#fdf6e3"],
+}  # those of a terminal with a light one
+NO_TERMINAL = (
+    "this system has no terminal that can be asked for its colors: give a file of colors, --colors FILE"
+    if sys.platform == "win32"
+    else "there is no terminal to ask for its colors here: give a file of colors, --colors FILE"
+)
 SYSTEM_FONTS = (
     "unicode/unicode",
     "unicode/unicode-light",
@@ -55,12 +73,14 @@ def shown(svg_path):
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("git/git-no-topbar", ["--no-topbar", *GIT]),
         ("git/git-mac-brown", ["--theme", "mac-brown", *GIT]),
+        ("git/git-colors", ["--colors", str(DRACULA), *GIT]),
         ("git/git-kali", ["--theme", "kali", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
         ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
+        ("windows/windows", WINDOWS),
         ("unicode/unicode", UNICODE),
         ("unicode/unicode-light", ["--light", *UNICODE]),
     ],
@@ -185,6 +205,192 @@ def test_no_topbar_draws_the_window_without_its_title_bar(tmp_path, theme, light
     assert max(high for _, high in ImageChops.difference(bare.crop(moved), whole.crop(lines)).getextrema()) <= 8
 
 
+@pytest.mark.parametrize(("theme", "light"), [(DARK, []), (LIGHT, ["--light"])])
+def test_each_title_after_the_first_one_opens_a_window_under_the_one_before_it(tmp_path, theme, light):
+    out, alone = tmp_path / "shot.png", tmp_path / "alone.png"
+    main(["-o", str(out), *light, "-t", "git - before", *GIT, "-t", "git - after", *GIT])
+    main(["-o", str(alone), *light, "-t", "git - after", *GIT])
+    lines = shown(alone.with_suffix(".svg"))[1:]
+    assert shown(out.with_suffix(".svg")) == ["git - before", *lines, "git - after", *lines]
+    with Image.open(out) as png, Image.open(alone) as other:
+        # at the default scale: as wide as one window, and higher by the window of 316 and the 32 between the two
+        assert other.size == (1644, 808) and png.size == (1644, 808 + 2 * (316 + 32))
+        both, one = png.convert("RGBA"), other.convert("RGB")
+    assert both.getextrema()[3] == (255, 255)  # one canvas behind the two windows: nothing of the picture is transparent
+    between = [both.getpixel((x, 88 + 632 + 32))[:3] for x in range(100, 1544, 4)]  # in the middle of what is left free between the two
+    assert not any(close_to(pixel, theme.window, 4) or close_to(pixel, theme.title_bar, 4) for pixel in between)
+    # each window is the one that is drawn alone, with its title, and the second one is 348 lower
+    window = (96, 96, 1644 - 96, 808 - 96)  # inside its border and its round corners, around which the canvas shows
+    lower = (window[0], window[1] + 696, window[2], window[3] + 696)
+    assert len(one.crop(window).getcolors(1 << 20)) > 50  # with their glyphs
+    assert max(high for _, high in ImageChops.difference(both.convert("RGB").crop(lower), one.crop(window)).getextrema()) <= 8
+    assert close_to(both.getpixel((132, 122)), BUTTONS[0], 4) and close_to(both.getpixel((132, 122 + 696)), BUTTONS[0], 4)  # the first dot of each bar
+    title = (260, 100, 500, 144)  # where "before" is written in the first window and "after" in the second one
+    assert max(high for _, high in ImageChops.difference(both.convert("RGB").crop(title), one.crop(title)).getextrema()) > 100
+
+
+def test_the_first_title_is_for_the_first_window_wherever_it_is_written_and_the_others_open_a_window_where_they_are(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    main(
+        [
+            "-o",
+            "shot.svg",
+            "-t",
+            "one",
+            "first",
+            "@saved.txt",
+            "-t",
+            "two - more",
+            "second",
+            "@saved.txt",
+            "third",
+            "@saved.txt",
+            "-t",
+            "",
+            "last",
+            "@saved.txt",
+        ]
+    )
+    in_order = (tmp_path / "shot.svg").read_bytes()
+    assert shown(tmp_path / "shot.svg") == [
+        "one",
+        "❯ first",
+        "from the file",
+        "two - more",
+        "❯ second",
+        "from the file",
+        "❯ third",
+        "from the file",
+        "",  # a window may have an empty title
+        "❯ last",
+        "from the file",
+    ]
+    # the first title after the commands of its window, and the option written in its other ways
+    main(
+        [
+            "first",
+            "@saved.txt",
+            "--title=one",
+            "-ttwo - more",
+            "second",
+            "-o",
+            "shot.svg",
+            "@saved.txt",
+            "third",
+            "@saved.txt",
+            "--ti",
+            "",
+            "last",
+            "@saved.txt",
+        ]
+    )
+    assert (tmp_path / "shot.svg").read_bytes() == in_order
+    # after two dashes, a word is a command, whatever it looks like: it opens no window
+    main(["-o", "shot.svg", "-t", "one", "first", "@saved.txt", "-t", "two", "--", "-t", "@saved.txt", "--title=x", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["one", "❯ first", "from the file", "two", "❯ -t", "from the file", "❯ --title=x", "from the file"]
+    main(["-o", "shot.svg", "-t", "one", "first", "@saved.txt", "--title=--", "--", "--light", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["one", "❯ first", "from the file", "--", "❯ --light", "from the file"]
+    assert THEMES["mac"][0].window in (tmp_path / "shot.svg").read_text(encoding="utf-8")  # the dark window: --light was a command
+
+
+def test_the_options_go_for_all_the_windows_of_a_picture_and_the_handle_is_on_the_first_one(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("1\n2\n3\n")
+    main(
+        [
+            "-o",
+            "shot.svg",
+            "-t",
+            "one",
+            "show host",
+            "@saved.txt",
+            "--theme",
+            "kali",
+            "-t",
+            "two",
+            "ping host",
+            "--tail",
+            "1",
+            "@saved.txt",
+            "-H",
+            "host",
+            "--social",
+            "@you",
+        ]
+    )
+    assert shown(tmp_path / "shot.svg") == [
+        "one",
+        "@you",
+        "┌──(kali  kali)-[~]",
+        "└─$ show host",
+        "…",
+        "3",
+        "two",
+        "┌──(kali  kali)-[~]",
+        "└─$ ping host",
+        "…",
+        "3",
+    ]
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert svg.count(f'<tspan fill="{THEMES["kali"][0].shade(CYAN)}">host</tspan>') == 2  # the highlight, in the command of each window
+
+
+def test_a_file_of_commands_goes_in_the_window_of_the_title_before_it(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    (tmp_path / "one.txt").write_text("first\n@saved.txt\n")
+    (tmp_path / "two.txt").write_text("second\n@saved.txt\n")
+    # in a window as in a picture of one window: the commands of its file come first, wherever -f is written after its title
+    main(["-o", "shot.svg", "more", "@saved.txt", "-f", "one.txt", "-t", "a", "-t", "b", "last", "@saved.txt", "-f", "two.txt"])
+    assert shown(tmp_path / "shot.svg") == [
+        "a",
+        "❯ first",
+        "from the file",
+        "❯ more",
+        "from the file",
+        "b",
+        "❯ second",
+        "from the file",
+        "❯ last",
+        "from the file",
+    ]
+
+
+def test_the_commands_of_all_the_windows_run_in_the_order_of_the_command_line(tmp_path, capfd):
+    out = tmp_path / "shot.svg"
+    say = f'{PYTHON} -c "print({{}} * 7)"'
+    main(["-o", str(out), *WIDE, "-t", "one", say.format(1), say.format(2), "-t", "two", say.format(3)])
+    assert capfd.readouterr().out.split() == ["7", "14", "21", str(out)]
+    assert shown(out) == ["one", f"❯ {say.format(1)}", "7", f"❯ {say.format(2)}", "14", "two", f"❯ {say.format(3)}", "21"]
+
+
+def test_the_windows_of_a_picture_are_as_wide_as_the_widest_one(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "long.txt").write_text("x" * 150 + "\n")
+    (tmp_path / "short.txt").write_text("short\n")
+    main(["-o", "shot.png", "-t", "one", "cmd", "@short.txt", "-t", "two", "cmd", "@long.txt", "-t", "three", "c" * 300, "@short.txt"])
+    width = round(150 * 14 * 0.602 + 60)
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert re.findall(rf'<rect x="44" y="\d+" width="(\d+)" height="\d+" rx="12" fill="{DARK.window}"/>', svg) == [str(width)] * 3
+    with Image.open(tmp_path / "shot.png") as png:
+        assert png.width == 2 * (width + 88)
+    # a command that 210 columns would not hold goes on at the next line where the longest line of the other windows ends
+    assert shown(tmp_path / "shot.svg")[-5:] == ["three", "❯ " + "c" * 148, "c" * 150, "c" * 2, "short"]
+
+
+@pytest.mark.parametrize("scale", [1, 2])
+def test_with_no_background_the_picture_is_transparent_between_two_windows(tmp_path, scale):
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--no-background", "--scale", str(scale), "-t", "before", *GIT, "-t", "after", *GIT])
+    with Image.open(out) as png:
+        assert png.size == (scale * (822 - 2 * 44 + 1), scale * (316 + 32 + 316 + 1))
+        rgba = png.convert("RGBA")
+    middle = rgba.width // 2
+    assert all(rgba.getpixel((middle, scale * y))[3] == 255 for y in (10, 300, 316 + 32 + 10, 316 + 32 + 300))  # in each window
+    assert all(rgba.getpixel((x, scale * (316 + 16)))[3] == 0 for x in range(0, rgba.width, 7))  # and nothing between them
+
+
 def test_no_topbar_and_no_background_draw_the_lines_in_a_frame_alone(tmp_path):
     out = tmp_path / "shot.png"
     main(["-o", str(out), "--no-topbar", "--no-background", *GIT])
@@ -276,6 +482,135 @@ def test_a_dim_text_that_has_a_color_keeps_it_and_is_drawn_less_strong(tmp_path,
     assert any(close_to(pixel, cyan, 8) for pixel in level)
 
 
+@pytest.mark.parametrize("window", ["dark", "light"])
+def test_colors_draws_the_window_with_the_colors_of_a_terminal_that_a_file_holds(tmp_path, window):
+    held = json.loads(DRACULA.read_text(encoding="utf-8")) if window == "dark" else PAPER
+    foreground, background, palette = held["foreground"], held["background"], held["colors"]
+    (tmp_path / "mine.json").write_text(json.dumps(held), encoding="utf-8")
+    (tmp_path / "saved.txt").write_text(
+        "\x1b[31mred\x1b[0m \x1b[91mbright\x1b[0m \x1b[38;5;2mgreen\x1b[0m \x1b[38;5;196mfar\x1b[0m \x1b[30mblack\x1b[0m plain\n"
+    )
+    out, plain = tmp_path / "shot.png", tmp_path / "plain.png"
+    main(["-o", str(out), "--colors", str(tmp_path / "mine.json"), "show the colors", f"@{tmp_path / 'saved.txt'}"])
+    main(["-o", str(plain), "show the colors", f"@{tmp_path / 'saved.txt'}"])
+    assert shown(out.with_suffix(".svg")) == shown(plain.with_suffix(".svg")) == ["show the colors", "❯ show the colors", "red bright green far black plain"]
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    # each of the 16 colors as the terminal has it, the bright red and the black too; a color that is not one of the 16 as it is
+    for word, color in (("red", palette[1]), ("bright", palette[9]), ("green", palette[2]), ("far", "#ff0000"), ("black", palette[0]), (" plain", foreground)):
+        assert f'<tspan fill="{color}">{word}</tspan>' in svg
+    assert f'<tspan fill="{DARK.shade(DIM)}">black</tspan>' in plain.with_suffix(".svg").read_text(
+        encoding="utf-8"
+    )  # without them, it is a gray that can be read
+    theme = recolored(THEMES["mac"][window == "light"], foreground, background, palette)
+    with Image.open(out) as png:
+        assert png.size == (1308, 412)  # at the default scale
+        rgb = png.convert("RGB")
+    assert close_to(rgb.getpixel((600, 310)), background, 4)  # the window, under its lines
+    assert close_to(rgb.getpixel((4, 4)), theme.canvas[0]) and not close_to(rgb.getpixel((4, 4)), background, 4)
+    assert close_to(rgb.getpixel((1000, 122)), theme.title_bar, 4) and close_to(
+        rgb.getpixel((132, 122)), BUTTONS[0], 4
+    )  # the bar of the theme, and its first dot
+    prompt = [rgb.getpixel((x, y)) for x in range(148, 168) for y in range(204, 240)]
+    words = [rgb.getpixel((x, y)) for x in range(148, 200) for y in range(248, 284)]  # where "red" is written
+    assert any(close_to(pixel, palette[2], 40) for pixel in prompt) and any(close_to(pixel, palette[1], 40) for pixel in words)
+
+
+def test_with_the_colors_of_a_terminal_the_window_stays_the_one_of_the_theme(tmp_path):
+    out, plain = tmp_path / "shot.svg", tmp_path / "plain.svg"
+    main(["-o", str(out), "--theme", "Kali", "--colors", str(DRACULA), "--social", "@you", *GIT])
+    main(["-o", str(plain), "--theme", "kali", "--social", "@you", *GIT])
+    assert shown(out) == shown(plain) and shown(out)[:4] == ["kali@kali: ~", "@you", "┌──(kali  kali)-[~]", "└─$ git log --oneline --graph -8"]
+    svg, palette = out.read_text(encoding="utf-8"), json.loads(DRACULA.read_text(encoding="utf-8"))["colors"]
+    # its prompt and the command, in the green and the blue of the terminal
+    assert f'<tspan fill="{palette[2]}">┌──(</tspan><tspan fill="{palette[4]}" font-weight="bold">kali' in svg
+    assert f'<tspan fill="{palette[2]}">git</tspan>' in svg
+    assert svg.count("<circle") == plain.read_text(encoding="utf-8").count("<circle") == 1  # no dot: the buttons of Kali, and the sign of its prompt
+
+
+def test_the_terminal_is_asked_for_its_colors_and_a_file_keeps_them_for_where_there_is_none(tmp_path, monkeypatch, capsys, terminal):
+    monkeypatch.chdir(tmp_path)
+    held = json.loads(DRACULA.read_text(encoding="utf-8"))
+    terminal.tells(Colors(held["foreground"], held["background"], held["colors"]))
+    main(["-o", "asked.svg", "--colors", "terminal", "--save-colors", "kept.json", *GIT])
+    assert terminal.asked == QUESTIONS.encode()
+    assert json.loads((tmp_path / "kept.json").read_text(encoding="utf-8")) == held
+    monkeypatch.setattr("pyclishot.colors.TERMINAL", str(tmp_path / "no-terminal"))  # the file is enough: no terminal from here on
+    main(["-o", "read.svg", "--colors", "kept.json", *GIT])
+    assert (tmp_path / "asked.svg").read_bytes() == (tmp_path / "read.svg").read_bytes() == (EXAMPLES / "git/git-colors.svg").read_bytes()
+    assert capsys.readouterr().err == ""
+
+
+def test_the_colors_of_a_file_are_written_in_another_file_where_there_is_no_terminal(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    main(["-o", "read.svg", "--colors", str(DRACULA), "--save-colors", "kept.json", *GIT])
+    assert (tmp_path / "kept.json").read_bytes() == DRACULA.read_bytes().replace(b"\r\n", b"\n")
+    main(["-o", "again.svg", "--colors", "kept.json", *GIT])
+    assert (tmp_path / "again.svg").read_bytes() == (tmp_path / "read.svg").read_bytes() == (EXAMPLES / "git/git-colors.svg").read_bytes()
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize(("foreground", "window"), [("#ffffff", "dark"), ("#000000", "light")])
+def test_the_window_is_the_light_one_of_the_theme_when_its_background_is_brighter_than_its_text(tmp_path, foreground, window):
+    gray = "#c0c0c0"  # a background that is neither dark nor light: the text says which window it is
+    (tmp_path / "mine.json").write_text(json.dumps({**PAPER, "foreground": foreground, "background": gray}), encoding="utf-8")
+    out = tmp_path / "shot.svg"
+    main(["-o", str(out), "--theme", "bash", "--colors", str(tmp_path / "mine.json"), *GIT])
+    svg, base = out.read_text(encoding="utf-8"), THEMES["bash"][window == "light"]
+    assert f'fill="{base.buttons[0]}"' in svg and f'fill="{THEMES["bash"][window != "light"].buttons[0]}"' not in svg  # the buttons of that window
+    canvas = re.search(r'<stop offset="0" stop-color="(#[0-9a-f]{6})"/>', svg).group(1)
+    assert canvas == recolored(base, foreground, gray, PAPER["colors"]).canvas[0]
+    # around a dark window the canvas is darker still, around a light one it keeps the color of the window
+    assert (sum(int(canvas[i : i + 2], 16) for i in (1, 3, 5)) < 0.6 * 3 * 0xC0) == (window == "dark")
+
+
+def test_the_colors_are_not_written_over_the_picture_under_another_of_its_names(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "colors.json").write_text(json.dumps(PAPER), encoding="utf-8")
+    (tmp_path / "x.svg").write_text("")
+    os.link("x.svg", "second.json")  # a second name of the SVG that goes with x.png
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "x.png", "--colors", "colors.json", "--save-colors", "second.json", LEAVE_A_TRACE])
+    assert exit_info.value.code == 2 and "--save-colors second.json is a file of the picture" in capsys.readouterr().err
+    assert (tmp_path / "second.json").read_text() == "" and not (tmp_path / "ran").exists() and not (tmp_path / "x.png").exists()
+    if sys.platform != "win32":  # a link to a name needs a right that few have there
+        os.symlink("round.json", "round.json")  # a link that goes round: no file can be written under that name
+        with pytest.raises(SystemExit) as exit_info:
+            main(["-o", "y.png", "--colors", "colors.json", "--save-colors", "round.json", LEAVE_A_TRACE])
+        assert str(exit_info.value.code).startswith("pyclishot: error: cannot write round.json: ") and not (tmp_path / "ran").exists()
+
+
+def test_a_terminal_that_does_not_tell_its_colors_is_refused_before_a_command_runs(tmp_path, monkeypatch, terminal):
+    monkeypatch.chdir(tmp_path)
+    terminal.answer = b"\x1b[?62;22c"  # what it is, and no color
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.png", "--colors", "terminal", "--save-colors", "kept.json", LEAVE_A_TRACE])
+    assert exit_info.value.code.startswith("pyclishot: error: this terminal did not give its colors. Some terminals do not, and tmux or screen may not")
+    assert terminal.asked == QUESTIONS.encode() and not list(tmp_path.iterdir())  # nothing ran, and nothing was written
+
+
+def test_a_color_that_the_terminal_does_not_give_is_the_one_of_the_theme(tmp_path, monkeypatch, capsys, terminal):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("\x1b[31mred\x1b[0m \x1b[32mgreen\x1b[0m\n")
+    terminal.tells(Colors("#f8f8f2", "#282a36", [None, "#ff5555", *[None] * 14]))
+    main(["-o", "shot.svg", "--theme", "kali", "--colors", "terminal", "--save-colors", "kept.json", "show", "@saved.txt"])
+    numbers = "0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15"
+    assert (
+        capsys.readouterr().err
+        == f"pyclishot: the terminal did not give 15 of its 16 colors ({numbers}): the ones of the theme kali are drawn in their place\n"
+    )
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert '<tspan fill="#ff5555">red</tspan>' in svg and f'<tspan fill="{KALI.shade(GREEN)}">green</tspan>' in svg and 'rx="12" fill="#282a36"/>' in svg
+    # the file keeps the colors of the picture: it draws the same one, and says nothing
+    kept = json.loads((tmp_path / "kept.json").read_text(encoding="utf-8"))
+    assert kept["colors"] == [KALI.shade(color) if number != 1 else "#ff5555" for number, color in enumerate(ANSI)]
+    main(["-o", "again.svg", "--theme", "kali", "--colors", "kept.json", "show", "@saved.txt"])
+    assert (tmp_path / "again.svg").read_bytes() == (tmp_path / "shot.svg").read_bytes() and capsys.readouterr().err == ""
+    terminal.tells(Colors("#24292f", "#ffffff", [None] * 16))  # a light window: the colors are those of the light window of the theme
+    main(["-o", "shot.svg", "--colors", "terminal", "show", "@saved.txt"])
+    assert capsys.readouterr().err == "pyclishot: the terminal did not give its 16 colors: the ones of the theme mac are drawn in their place\n"
+    assert f'<tspan fill="{LIGHT.shade(GREEN)}">green</tspan>' in (tmp_path / "shot.svg").read_text(encoding="utf-8")
+
+
 def test_the_theme_by_default_is_mac_and_a_name_is_read_whatever_its_case(tmp_path):
     main(["-o", str(tmp_path / "default.svg"), *GIT])
     main(["-o", str(tmp_path / "mac.svg"), "--theme", "mac", *GIT])
@@ -332,6 +667,29 @@ def test_another_terminal_is_drawn_alone_with_no_background(tmp_path, name):
     moved = tuple(place + 87 for place in inside)
     assert max(high for _, high in ImageChops.difference(rgba.crop(inside), whole.crop(moved)).getextrema()) <= 8
     assert len(rgba.crop((rgba.width - 200, 30, rgba.width - 30, 68)).getcolors(1 << 20)) > 4  # with the buttons at the right end of its title bar
+
+
+def test_a_short_form_of_cols_that_worked_before_colors_came_still_fixes_the_width(tmp_path, capsys):
+    out, saved = tmp_path / "shot.svg", tmp_path / "saved.txt"
+    saved.write_text("x" * 150 + "\n")
+    for short in ("--col", "--co", "--c"):
+        main(["-o", str(out), short, "100", "cmd", f"@{saved}"])
+        assert shown(out)[2:] == ["x" * 100, "x" * 50], short
+        main(["-o", str(out), f"{short}=90", "cmd", f"@{saved}"])
+        assert shown(out)[2:] == ["x" * 90, "x" * 60], short
+    # a width that --cols refuses is refused the same way
+    with pytest.raises(SystemExit):
+        main(["-o", str(out), "--col", "0", "cmd", f"@{saved}"])
+    assert "expected a positive integer, got '0'" in capsys.readouterr().err
+    # the short forms are not three more options to read in the help
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert "--cols N" in (text := capsys.readouterr().out) and not re.search(r"--col?\b|--c\b", text)
+    # a longer start can only be --colors
+    for long in ("--colo", "--color"):
+        with pytest.raises(SystemExit) as exit_info:
+            main(["-o", str(out), long, str(tmp_path / "missing.json"), "cmd", f"@{saved}"])
+        assert str(exit_info.value) == f"pyclishot: error: cannot read {tmp_path / 'missing.json'}: No such file or directory", long
 
 
 def test_by_default_a_long_line_widens_the_window_and_cols_fixes_the_width(tmp_path):
@@ -489,6 +847,11 @@ def test_commands_may_be_given_before_and_after_an_option(tmp_path, monkeypatch)
     ]
     main(["-o", "shot.svg", "-t", "t", "--", "-v first", "@saved.txt"])  # after two dashes, a command may start with one
     assert shown(tmp_path / "shot.svg") == ["t", "❯ -v first", "from the file"]
+    # a word that is an option of pyclishot too, and with no command before the dashes: Python 3.10 and 3.11 read it as the option
+    main(["-o", "shot.svg", "--", "--light", "@saved.txt", "-t", "@saved.txt", "--", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["--light", "❯ --light", "from the file", "❯ -t", "from the file", "❯ --", "from the file"]
+    main(["first", "@saved.txt", "-t=--", "-o", "shot.svg"])  # a title of two dashes is a title
+    assert shown(tmp_path / "shot.svg") == ["--", "❯ first", "from the file"]
 
 
 def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeypatch):
@@ -657,11 +1020,18 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
     monkeypatch.chdir(tmp_path)
     (tmp_path / "locked").mkdir(mode=0o555)
     (tmp_path / "old.svg").touch(mode=0o444)
-    for name in ("locked/x.png", "old.svg"):
+    (tmp_path / "closed").mkdir(mode=0o000)  # nobody may even look into this one
+    try:
+        for name in ("locked/x.png", "old.svg", "closed/x.png"):
+            with pytest.raises(SystemExit) as exit_info:
+                main(["-o", name, LEAVE_A_TRACE])
+            assert exit_info.value.code == f"pyclishot: error: cannot write {Path(name).with_suffix('.svg')}: permission denied"
         with pytest.raises(SystemExit) as exit_info:
-            main(["-o", name, LEAVE_A_TRACE])
-        assert exit_info.value.code == f"pyclishot: error: cannot write {Path(name).with_suffix('.svg')}: permission denied"
-    assert not (tmp_path / "ran").exists()
+            main(["-o", "x.png", "--colors", str(DRACULA), "--save-colors", "closed/kept.json", LEAVE_A_TRACE])
+        assert exit_info.value.code == f"pyclishot: error: cannot write {Path('closed/kept.json')}: permission denied"
+    finally:
+        (tmp_path / "closed").chmod(0o755)  # for the one who cleans the folder of the test
+    assert not (tmp_path / "ran").exists() and not (tmp_path / "x.png").exists()
 
 
 @pytest.mark.parametrize(
@@ -694,6 +1064,64 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
             ["-o", "x.png", "--no-topbar", "--social", "@you", LEAVE_A_TRACE],
             2,
             "--social and --no-topbar do not go together: --social writes in the title bar",
+        ),
+        # each -t after the first one opens a window, and a window has commands
+        (["-o", "x.png", "-t", "one", "-t", "two", LEAVE_A_TRACE], 2, "the window 'one' has no command: the first -t gives its title to the first window"),
+        (["-o", "x.png", "-t", "one", LEAVE_A_TRACE, "-t", "two"], 2, "the window 'two' has no command: the first -t gives its title to the first window"),
+        (["-o", "x.png", LEAVE_A_TRACE, "-t", "one", "-t", "two", "-f", "comments.txt"], 2, "comments.txt lists no command"),
+        (
+            ["-o", "x.png", "-t", "one", LEAVE_A_TRACE, "-t", "two", "@saved.txt"],
+            2,
+            "error: @saved.txt must come right after the command whose output it holds",  # an output goes with a command of its own window
+        ),
+        (["-o", "x.png", "--no-topbar", "-t", "one", LEAVE_A_TRACE, "-t", "two", LEAVE_A_TRACE], 2, "-t and --no-topbar do not go together"),
+        # the colors of a terminal
+        (["-o", "x.png", "--colors", "terminal", LEAVE_A_TRACE], f"pyclishot: error: {NO_TERMINAL}", ""),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "--light", LEAVE_A_TRACE],
+            2,
+            "--light and --colors do not go together: the window is light when the background of these colors is",
+        ),
+        (
+            ["-o", "x.png", "--save-colors", "kept.json", LEAVE_A_TRACE],
+            2,
+            "--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE",
+        ),
+        (["-o", "x.png", "--colors", "missing.json", LEAVE_A_TRACE], "pyclishot: error: cannot read missing.json: No such file or directory", ""),
+        (
+            ["-o", "x.png", "--colors", "saved.txt", "--save-colors", "kept.json", LEAVE_A_TRACE],
+            'pyclishot: error: saved.txt is not a file of colors: such a file holds {"foreground": "#rrggbb", "background": "#rrggbb", "colors": [the 16 colors, "#rrggbb" each]}',
+            "",
+        ),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "--save-colors", "taken.svg", LEAVE_A_TRACE],
+            "pyclishot: error: cannot write taken.svg: it is a directory",
+            "",
+        ),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "--save-colors", "missing/kept.json", LEAVE_A_TRACE],
+            "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/kept.json")),
+            "",
+        ),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "--save-colors", "x.svg", LEAVE_A_TRACE],
+            2,
+            "--save-colors x.svg is a file of the picture: give the colors a file of their own",
+        ),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "--save-colors", "./x.png", LEAVE_A_TRACE],
+            2,
+            "--save-colors {} is a file of the picture: give the colors a file of their own".format(Path("./x.png")),
+        ),
+        (
+            ["-o", "x.svg", "--colors", "colors.json", "--save-colors", str(Path("taken.svg/../x.svg")), LEAVE_A_TRACE],
+            2,
+            "is a file of the picture: give the colors a file of their own",
+        ),
+        (
+            ["-o", "x.png", "--colors", "colors.json", "cmd", "@missing.txt", "--save-colors", "kept.json"],
+            "pyclishot: error: cannot read missing.txt: No such file or directory",
+            "",
         ),
         (["-o", "x.png"], 2, "give a command, or a file of commands with -f"),
         (["-o", "x.png", "-f", "comments.txt"], 2, "comments.txt lists no command"),
@@ -747,13 +1175,16 @@ def test_errors_are_reported_without_a_traceback_and_before_anything_runs(tmp_pa
     (tmp_path / "colors.ansi").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x1b[32mrenamed\x1b[0m a.txt => b.txt\n")  # a saved output, given with -f by mistake
     (tmp_path / "program.bin").write_bytes(LEAVE_A_TRACE.encode() + b"\n\x7fELF\0\0\n")
     (tmp_path / "latin1.txt").write_bytes(LEAVE_A_TRACE.encode() + b"\necho caf\xe9\n")
+    (tmp_path / "colors.json").write_text(json.dumps(PAPER), encoding="utf-8")
     (tmp_path / "taken.svg").mkdir()
     (tmp_path / "photo.png").mkdir()
     with pytest.raises(SystemExit) as exit_info:
         main(args)
     assert exit_info.value.code == code
     assert message in capsys.readouterr().err
-    assert not [path for path in tmp_path.glob("*.png") if path.is_file()] and not (tmp_path / "ran").exists()
+    assert not [path for path in tmp_path.glob("*.png") if path.is_file()] and not (tmp_path / "ran").exists() and not (tmp_path / "kept.json").exists()
+    # nor colors in a file of the picture: the SVG is only there when what failed is the PNG
+    assert not (tmp_path / "x.svg").exists() or (tmp_path / "x.svg").read_text(encoding="utf-8").startswith("<svg")
 
 
 def test_help_is_printed_where_the_encoding_lacks_one_of_its_characters():

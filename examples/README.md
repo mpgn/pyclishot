@@ -15,6 +15,9 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8" @git.a
 # git in the brown window of a Mac
 pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8" @git.ansi
 
+# git with the colors of a terminal: dracula.json holds those of a terminal with the Dracula color scheme, as --save-colors writes them
+pyclishot -o git-colors.png --colors dracula.json "git log --oneline --graph -8" @git.ansi
+
 # git in the window of another terminal: Kali, PowerShell, then bash in the terminal of Ubuntu
 pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8" @git.ansi
@@ -26,6 +29,11 @@ pyclishot -o unicode-light.png --light -t "Unicode support - emoji, accents, 日
 
 # pytest
 pyclishot -o pytest.png --cols 110 --head 6 --tail 3 "pytest --no-header -v tests/test_svg.py" @pytest.ansi
+
+# windows: two windows in one picture, a test run before a fix and after it. Each -t after the first one opens a window
+pyclishot -o windows.png \
+    -t "pytest - before the fix" "pytest -q" @before.ansi \
+    -t "pytest - after the fix" "pytest -q" @after.ansi
 
 # grep: two lines are longer than the 120 columns of the terminal, and the window is as wide as the longest one
 pyclishot -o grep.png 'git grep -n "^def " src/pyclishot/cli.py' @grep.ansi
@@ -39,7 +47,7 @@ pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
 
 ## The cover
 
-`cover/cover.png` is the picture at the top of the main README: four of these outputs one over the other, each in the window of another terminal, and the name of the tool next to them. `pyclishot` draws one window in a picture: a script draws the four with it, then puts them on one canvas. Run it from the root of the checkout:
+`cover/cover.png` is the picture at the top of the main README: four of these outputs one over the other, each in the window of another terminal, and the name of the tool next to them. In a picture of `pyclishot`, the windows are one under the other and have the same theme. Here each window has its own theme and covers a part of the one before it: a script draws the four with `pyclishot`, one at a time, then puts them on one canvas. Run it from the root of the checkout:
 
 ```bash
 uv run python examples/cover/cover.py

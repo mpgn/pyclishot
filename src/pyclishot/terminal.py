@@ -6,7 +6,7 @@ from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, Style, Theme, dimmed
+from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, Style, Theme, contrast, dimmed
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -33,6 +33,7 @@ LAYER = re.compile(
 PULL_OR_PUSH = re.compile(r"Pulling from |The push refers to ")  # the line that starts one
 URL = re.compile(r"https?://\S+")
 HANDLE = re.compile(r"(?<!\w)@\w+")  # not the @ of an e-mail address or of user@host
+LINKS = ((URL, BLUE), (HANDLE, PURPLE))  # what gets a color in a text that has none
 # what a command is made of, as far as a shell colors it while it is typed
 TYPED = re.compile(
     r"""(?P<space>\s+)|(?P<quoted>'[^']*'?|"(?:[^"\\]|\\.)*"?)"""
@@ -53,10 +54,11 @@ def number(text: str) -> int:
     return int(text[:9]) if text.isdigit() else 0
 
 
-def palette_color(kind: str, values: Sequence[str]) -> str | None:
+def palette_color(kind: str, values: Sequence[str], palette: Sequence[str] = ANSI) -> str | None:
     """The color that follows 38 in a color sequence: `5;N` is one of 256 colors, `2;R;G;B` gives red, green and blue.
 
-    The first 16 colors are the ones of the theme, the others are drawn as they are. None if it is not well formed.
+    The first 16 colors are the ones of `palette`: by default the names that each theme has a shade of. The others are
+    drawn as they are. None if it is not well formed.
     """
     if not all(value.isdigit() for value in values):
         return None
@@ -67,7 +69,7 @@ def palette_color(kind: str, values: Sequence[str]) -> str | None:
         return None
     n = numbers[0]
     if n < 16:
-        return ANSI[n]
+        return palette[n]
     if n < 232:  # a 6x6x6 color cube
         return "#{:02x}{:02x}{:02x}".format(*(level and 55 + 40 * level for level in ((n - 16) // 36, (n - 16) // 6 % 6, (n - 16) % 6)))
     return "#" + f"{8 + 10 * (n - 232):02x}" * 3  # 24 grays
@@ -108,11 +110,12 @@ class Screen:
     """The screen of a terminal `cols` columns wide and `rows` lines high, with the lines that scrolled off its top.
 
     What moves the cursor, erases or colors is obeyed, so a line that a program writes several times shows its last
-    state. The rest of what a terminal knows is dropped.
+    state. The rest of what a terminal knows is dropped. `palette` gives the 16 colors that a program asks for by their
+    number: by default the names that each theme has a shade of, or 16 colors "#rrggbb" that are drawn as they are.
     """
 
-    def __init__(self, cols: int, rows: int = ROWS) -> None:
-        self.cols, self.rows = cols, rows
+    def __init__(self, cols: int, rows: int = ROWS, palette: Sequence[str] = ANSI) -> None:
+        self.cols, self.rows, self.palette = cols, rows, palette
         self.wrapped = False  # a line had no room for a character, which started the next line: a wider screen would show that line whole
         self.reset()
 
@@ -447,9 +450,9 @@ class Screen:
             elif n == 22:
                 self.bold = self.dim = False
             elif 30 <= n <= 37:
-                self.color = ANSI[n - 30]
+                self.color = self.palette[n - 30]
             elif 90 <= n <= 97:
-                self.color = ANSI[n - 82]
+                self.color = self.palette[n - 82]
             elif n == 39:
                 self.color = None
             elif n in (38, 48, 58):  # a color of the text, of the background or of the underline, with the values that say which
@@ -461,7 +464,7 @@ class Screen:
                     size = {"5": 1, "2": 3}.get(kind, 0)
                     values = codes[i + 1 : i + 1 + size]
                     i += 1 + size
-                if n == 38 and (color := palette_color(kind, values)):
+                if n == 38 and (color := palette_color(kind, values, self.palette)):
                     self.color = color
 
 
@@ -500,22 +503,26 @@ def recolor(segs: Line, rules: Iterable[tuple[re.Pattern[str], str]]) -> Line:
     return segs
 
 
-def output_lines(raw: str, cols: int, widest: int | None = None) -> list[Line]:
+def output_lines(
+    raw: str, cols: int, widest: int | None = None, palette: Sequence[str] = ANSI, links: Sequence[tuple[re.Pattern[str], str]] = LINKS
+) -> list[Line]:
     """The lines that a terminal `cols` columns wide shows once the captured output `raw` is written to it.
 
     With `widest`, a line that is too long for this terminal is not cut in two: the lines are then the ones that a terminal
     `widest` columns wide shows. An output that fits in `cols` columns is shown as the terminal of the command shows it.
+    `palette` gives the 16 colors of that terminal, as a screen takes them. `links` gives what is colored in a text that has
+    no color of its own, and in which color: the URLs and the handles, unless another list is given.
     """
-    screen = Screen(cols)
+    screen = Screen(cols, palette=palette)
     screen.feed(raw)
     if widest is not None and widest > cols and screen.wrapped:
-        screen = Screen(widest)
+        screen = Screen(widest, palette=palette)
         screen.feed(raw)
     lines = []
     for line in collapse_layers(screen.shown()):
         if is_cut_mark(line):  # where a saved output was cut by hand
             line = [("".join(text for text, _, _ in line), DIM, False)]
-        lines.append(recolor(line, [(URL, BLUE), (HANDLE, PURPLE)]))
+        lines.append(recolor(line, links))
     return lines
 
 
@@ -632,16 +639,49 @@ def window(
     even for `widest` columns cannot be kept whole, so it does not widen the window: it goes on at the next line where the
     longest of the other lines ends, and after `cols` columns when they are all shorter. The prompt is the one of the
     terminal that `theme` looks like, and a command has the colors that this terminal gives it while it is typed.
+    When `theme` has the 16 colors of a terminal, a text that a program writes in one of them keeps that very color.
+    """
+    return windows([blocks], highlights, cols, head, tail, widest, theme)[0]
+
+
+def windows(
+    groups: Iterable[Iterable[tuple[str, str]]],
+    highlights: Sequence[str] = (),
+    cols: int = 120,
+    head: int | None = None,
+    tail: int | None = None,
+    widest: int | None = None,
+    theme: Theme = DARK,
+) -> list[list[Line]]:
+    """The lines of each window of a picture: `groups` gives the blocks of each one, and the rest is what `window` takes.
+
+    The windows of a picture have the same width. So a command that is too long for `widest` columns goes on at the next
+    line where the longest of the other lines of all the windows ends, not only of its own window.
+
+    When `theme` has the colors of a terminal, a URL keeps the color of the text where the blue of that terminal is hard to read
+    on its window, and a handle where its purple is: the terminal does not color them, so it shows them in a color that can be read.
     """
     room = max(cols, widest or 0)  # the columns that a command may take to stay on one line
-    drawn = [(command, *prompt_rows(command, highlights, room, theme.style), ends_only(output_lines(raw, cols, widest), head, tail)) for command, raw in blocks]
-    # the width of the window without the commands that have no room: these are then cut at that width, not at the widest one
-    whole = [line for _, prompt, cut, output in drawn for line in ([] if cut else prompt) + output]
+    palette = theme.palette or ANSI
+    # the blue and the purple of each theme can be read on its window: the ones of a terminal are what they are
+    links = [link for link in LINKS if contrast(theme.shade(link[1]), theme.window) >= READABLE]
+    drawn = [
+        [
+            (command, *prompt_rows(command, highlights, room, theme.style), ends_only(output_lines(raw, cols, widest, palette, links), head, tail))
+            for command, raw in blocks
+        ]
+        for blocks in groups
+    ]
+    # the width of the windows without the commands that have no room: these are then cut at that width, not at the widest one
+    whole = [line for group in drawn for _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
     needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])
-    lines: list[Line] = []
-    for command, prompt, cut, output in drawn:
-        if lines:
-            lines.append([])
-        lines += prompt_rows(command, highlights, needed, theme.style)[0] if cut and needed < room else prompt
-        lines += output
-    return lines
+    pictured: list[list[Line]] = []
+    for group in drawn:
+        lines: list[Line] = []
+        for command, prompt, cut, output in group:
+            if lines:
+                lines.append([])
+            lines += prompt_rows(command, highlights, needed, theme.style)[0] if cut and needed < room else prompt
+            lines += output
+        pictured.append(lines)
+    return pictured

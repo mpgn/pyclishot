@@ -29,6 +29,8 @@ LAST_WORDS = 1.0  # seconds given to a command that is over for its last output,
 SETTLE = 0.02  # seconds before the terminal closes: a program that the command starts last and that is to outlive it has set itself up
 ENDED_BY = ("SIGTERM", "SIGHUP", "SIGQUIT")  # the signals that end pyclishot: the terminal of the user gets its mode back first
 NOT_IGNORED = ("SIGPIPE", "SIGXFZ", "SIGXFSZ")  # Python ignores them, and a program keeps the signals that are ignored when it starts
+# The keys that pyclishot read itself before a command ran, with the answer of the terminal that it asked for its colors: the first command gets them
+typed_ahead = bytearray()
 IUTF8 = 0x4000 if sys.platform in ("linux", "darwin") else 0  # the terminal flag of this name, which Python knows from 3.13 on
 
 
@@ -280,7 +282,8 @@ def record(report: int, terminal: int, typing: bool, leader: int) -> tuple[bytes
             if not typing:  # the key is shown, and it is no signal there
                 os.killpg(leader, signal.SIGINT)
 
-    typed = b""  # read from the keyboard, and not yet written to the terminal
+    typed = bytes(typed_ahead) if typing else b""  # read from the keyboard, and not yet written to the terminal
+    typed_ahead.clear()
     held = True  # a program holds the terminal: there may be more to read
     pause = 0.001  # seconds before the next look at a command that left its terminal: it is most often about to end
     ended, status = False, None

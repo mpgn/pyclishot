@@ -17,8 +17,8 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 1,900 lines of Python, in a wheel under 500 kB.
-- **Tested.** More than 500 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,300 lines of Python, in a wheel under 500 kB.
+- **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
 ## Install
@@ -167,6 +167,49 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 - The title is the one that the terminal gives its window, `kali@kali: ~` for example. In `mac-brown` it is the first command, as in `mac`. `-t` writes another one.
 - The other options do what they do in the default window. `--light` draws the light window of the theme, and `--social` writes your handle before the buttons.
 
+### The colors of your terminal
+
+A theme has colors of its own. To draw the window with the colors of your terminal, the color scheme that you chose for it, give `--colors terminal`:
+
+```bash
+pyclishot -o git-colors.png --colors terminal "git log --oneline --graph -8"
+```
+
+`pyclishot` asks the terminal that it runs in for the color of its text, the color of its background and its 16 colors, then draws with them. Here is the picture in a terminal that has the Dracula color scheme:
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-colors.png"
+     width="70%" alt="The output of git log drawn by pyclishot with the colors of a terminal: the window, the text and the colors of the Dracula color scheme">
+
+- The window is still the one of `--theme`, with its title bar, its buttons and its prompt: `--theme kali --colors terminal` draws the window of Kali in your colors.
+- The window is light when the background of your terminal is lighter than its text. `--light` has nothing to choose here: `pyclishot` refuses it with `--colors`.
+- The colors are drawn as your terminal has them, one that is hard to read there too: the picture shows what your terminal shows.
+- A terminal has no color for what `pyclishot` draws around the text. The title bar, the border, the background of the picture and the glow get colors that go with yours.
+
+Where there is no terminal to ask, in a script or in CI, give a file of colors in place of `terminal`. `--save-colors` writes that file:
+
+```bash
+pyclishot -o git.png --colors terminal --save-colors mine.json "git log --oneline --graph -8"   # once, in your terminal
+pyclishot -o git.png --colors mine.json "git log --oneline --graph -8"                         # then anywhere
+```
+
+The file is short, and you can write one by hand. `colors` lists the 16 colors of a terminal in their order: black, red, green, yellow, blue, magenta, cyan and white, then the bright ones.
+
+```json
+{
+  "foreground": "#f8f8f2",
+  "background": "#282a36",
+  "colors": ["#21222c", "#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd", "#f8f8f2",
+             "#6272a4", "#ff6e6e", "#69ff94", "#ffffa5", "#d6acff", "#ff92df", "#a4ffff", "#ffffff"]
+}
+```
+
+- Some terminals do not tell their colors, and tmux or screen may not pass the question on. `pyclishot` then says so and draws nothing: run it once outside of them with `--save-colors`, then give the file.
+- The terminal has one second to answer. Over a link that is slower than that, `pyclishot` gives up, and the answer that comes too late shows as odd characters at your prompt: give a file of colors there.
+- A terminal may tell the color of its text and of its background, and not all of its 16 colors. The ones of the theme are drawn in place of those that are missing, and `pyclishot` says which.
+- On Windows, `pyclishot` cannot ask the terminal. `--colors FILE` works there.
+- A file whose name is `terminal` is given as `./terminal`.
+- `--save-colors` takes a file of its own: `pyclishot` refuses the name of the picture, and the name of the SVG that it writes next to a PNG.
+
 ### Your handle in the title bar
 
 To sign a picture that you post, `--social` writes your handle at the right end of the title bar:
@@ -219,23 +262,47 @@ Most programs turn their colors off when their output goes to a file. To save an
 
 To shorten a long output, delete lines from the file and leave a line that holds only `…` where you cut: it is drawn dimmed.
 
+### Several windows in one picture
+
+To show a before and an after, or the same command on two machines, give `-t` several times. The first `-t` is the title of the first window. Each `-t` after it opens a new window under the one before, with that title and the commands that follow it:
+
+```bash
+pyclishot -o windows.png \
+    -t "pytest - before the fix" "pytest -q" @before.ansi \
+    -t "pytest - after the fix" "pytest -q" @after.ansi
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/windows/windows.png"
+     width="100%" alt="Two windows drawn by pyclishot in one picture, one under the other: a pytest run that fails, titled before the fix, then the run that passes, titled after the fix">
+
+- The windows are on one background, one under the other, and all as wide as the widest of them.
+- The first `-t` may be written anywhere before the second one, as in a picture of one window. From the second one on, the place of a `-t` matters: the commands that follow it, their `@FILE` and the files of `-f` go in its window, up to the next `-t`.
+- Each window has commands: `pyclishot` refuses a `-t` that no command follows.
+- The other options go for all the windows: one theme, one width, the same `--head` and `--tail`. `--social` writes your handle on the first window only.
+- The commands run in the order of the command line, window after window.
+- With `--no-background`, the picture is transparent between two windows.
+- Each window has a title bar: `--no-topbar` is not for these pictures. For a window with nothing written in its bar, give `-t ""`.
+
 ### Options
 
 | Option | Effect |
 | --- | --- |
 | `-o FILE`, `--out FILE` | The PNG to write. An SVG with the same name is written next to it. If `FILE` ends in `.svg`, only the SVG is written. |
-| `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. Repeat the option to read several files. |
-| `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. With the theme of another terminal, it is the title that this terminal gives its window. |
+| `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. Repeat the option to read several files. In a picture of several windows, the commands of `FILE` go in the window of the `-t` before it. |
+| `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. With the theme of another terminal, it is the title that this terminal gives its window. Give `-t` again to open another window under the first one, in the same picture: it has that title and shows the commands that follow it. |
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, the same window in other colors, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
-| `--light` | Draw a light window: dark text on white. Each theme has one. |
-| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
+| `--light` | Draw a light window: dark text on white. Each theme has one. Not with `--colors`: the window is then light when the background of these colors is lighter than their text. |
+| `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
+| `--colors FILE` | The same, with the colors that `FILE` holds: a file that `--save-colors` wrote, or one that you wrote in the same way. For a script, for CI, and for a terminal that does not tell its colors. |
+| `--save-colors FILE` | With `--colors`, write the colors of the picture in `FILE`, for `--colors FILE`. |
+| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
-| `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners: a site that does not keep the transparency fills them with a color of its own. |
+| `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |
 
 ### How a command runs
 
@@ -253,22 +320,22 @@ To shorten a long output, delete lines from the file and leave a line that holds
 The output is written to a screen as a terminal does it, and the picture shows the lines that this screen ends up with.
 
 - **Progress bars and spinners.** A program that goes back to write over a line, or over the lines above it, shows its last state only: carriage returns, cursor moves and erasures are obeyed, and so are the rows that a program keeps still while the others scroll, as `apt` does for the bar at the bottom of the screen.
-- **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. Bold is kept. Dim text is gray, and a dim text that has a color keeps it: the color is drawn nearer to the one of the window, as far as it can still be read. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
+- **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. With `--colors`, the 16 colors are the ones of your terminal, and no color is darkened. Bold is kept. Dim text is gray, and a dim text that has a color keeps it: the color is drawn nearer to the one of the window, as far as it can still be read. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
 - **Wide characters.** A Chinese, Japanese or Korean character takes two columns, and so do most emoji, as in a terminal.
-- **Links and handles.** In text that has no color of its own, URLs are blue and `@handles` are purple.
+- **Links and handles.** In text that has no color of its own, URLs are blue and `@handles` are purple. With `--colors`, a URL keeps the color of the text when the blue of your terminal is hard to read on its background, and a handle when its purple is.
 - **The sign of Kali.** The `㉿` of the Kali prompt is not in the font of `pyclishot`. It is drawn as a shape, a K in a circle: the prompt is the same on every machine, with no font to install.
 - **Clearing.** When a command clears the screen, the picture shows what was printed after that.
 - **Boxes and trees.** The line-drawing character set that `pstree -G` and older programs switch to is drawn with the box characters of Unicode.
 - **Other escape sequences.** Window titles, hyperlinks and the rest are dropped.
 - **Docker layers.** In a saved output of `docker pull` or `docker push`, each layer keeps one line with its last status.
-- **Size.** The window is as wide as its longest line: at least 60 columns, and at most 210 unless `--cols` gives a wider terminal. It is as tall as the output is long: “A smaller picture”, above, tells how to shorten it.
+- **Size.** The window is as wide as its longest line: at least 60 columns, and at most 210 unless `--cols` gives a wider terminal. The windows of one picture are as wide as the widest of them. It is as tall as the output is long: “A smaller picture”, above, tells how to shorten it.
 
 ## Limits
 
 - Full-screen programs (htop, vim, less, fzf) do not make a picture. Most of them give the screen back when they quit, so nothing of them is left to draw, and the others lose their background colors.
 - The font of `pyclishot` has no emoji, no Chinese, Japanese or Korean characters, and none of the Braille patterns that many spinners are made of. Such a character is drawn in its place with a font of your system that has it, and as an empty box when no font has it: the same output can give another picture on another machine.
 - An emoji that is made of several characters (a flag, a family, a skin tone) is drawn as its parts, one after the other.
-- On Windows there is no pseudo-terminal. Commands are run by `cmd.exe` with their output in a pipe, and `FORCE_COLOR` and `CLICOLOR_FORCE` are set to ask them for colors. For a program that ignores both, save the output with its colors and use `@FILE`. In PowerShell, write it in quotes, `'@pull.txt'`: an `@` that starts a word has a meaning of its own there. The output is read as UTF-8: text that a program writes in another encoding is not drawn right.
+- On Windows there is no pseudo-terminal. Commands are run by `cmd.exe` with their output in a pipe, and `FORCE_COLOR` and `CLICOLOR_FORCE` are set to ask them for colors. For a program that ignores both, save the output with its colors and use `@FILE`. In PowerShell, write it in quotes, `'@pull.txt'`: an `@` that starts a word has a meaning of its own there. The output is read as UTF-8: text that a program writes in another encoding is not drawn right. `--colors terminal` is not for Windows: give a file of colors there.
 - The SVG names its font and does not embed it. It looks right only where DejaVu Sans Mono is installed. The PNG has no such limit.
 
 ## Development

@@ -1,0 +1,16 @@
+[32m.[0m[31mF[0m[31m                                                                                                               [100%][0m
+======================================================= FAILURES =======================================================
+[31m[1m______________________________________ test_the_spaces_around_a_title_are_dropped ______________________________________[0m
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_the_spaces_around_a_title_are_dropped[39;49;00m():[90m[39;49;00m
+>       [94massert[39;49;00m slug([33m"[39;49;00m[33m Hello World [39;49;00m[33m"[39;49;00m) == [33m"[39;49;00m[33mhello-world[39;49;00m[33m"[39;49;00m[90m[39;49;00m
+[1m[31mE       AssertionError: assert '-hello-world-' == 'hello-world'[0m
+[1m[31mE         [0m
+[1m[31mE         [0m[91m- hello-world[39;49;00m[90m[39;49;00m[0m
+[1m[31mE         [92m+ -hello-world-[39;49;00m[90m[39;49;00m[0m
+[1m[31mE         ? +           +[90m[39;49;00m[0m
+
+[1m[31mtest_slug.py[0m:9: AssertionError
+[36m[1m=============================================== short test summary info ================================================[0m
+[31mFAILED[0m test_slug.py::[1mtest_the_spaces_around_a_title_are_dropped[0m - AssertionError: assert '-hello-world-' == 'hello-world'
+[31m[31m[1m1 failed[0m, [32m1 passed[0m[31m in 0.07s[0m[0m

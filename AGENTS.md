@@ -8,11 +8,12 @@ Read this before you change the code or open a pull request. It says how the pro
 
 | Module | What it does |
 | --- | --- |
-| `cli.py` | The command line: options, saved outputs (`@FILE`), files of commands (`-f FILE`), the files that are written. |
+| `cli.py` | The command line: options, saved outputs (`@FILE`), files of commands (`-f FILE`), the windows of a picture (`-t`), the files that are written. |
 | `run.py` | Runs a command in a pseudo-terminal (a pipe on Windows) and records its output. |
 | `terminal.py` | Replays the recorded bytes on an emulated screen and gives the colored lines. |
 | `svg.py` | Draws the window as an SVG document. |
-| `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one. |
+| `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one, and a theme with the colors of a terminal. |
+| `colors.py` | The colors of a terminal for `--colors`: asks the terminal for them, reads and writes the file that keeps them. |
 | `glyphs.py` | How many columns a character takes, and whether the bundled font draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled DejaVu Sans Mono fonts. |
 
@@ -29,7 +30,7 @@ uv run pytest
 
 - Lines are up to 160 characters long, and every file ends with a newline. `ruff format` does both.
 - The code must run on Python 3.10: no syntax or library feature that came later.
-- Windows has no pseudo-terminal and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py` and `tests/test_run.py` guard what only POSIX has: a test file must still be collected on Windows.
+- Windows has no pseudo-terminal, no `termios`, and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py`, `colors.py` and their tests guard what only POSIX has: a test file must still be collected on Windows.
 - The tests set `SHELL=/bin/sh`: write the commands of a test for `sh`.
 
 ## The pictures must not move by accident

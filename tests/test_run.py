@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+from pyclishot.colors import QUESTIONS
 from pyclishot.run import run, run_in_pipe
 from pyclishot.terminal import ROWS
 
@@ -289,6 +290,21 @@ def test_what_was_typed_before_pyclishot_took_the_keyboard_is_for_the_command(tm
     finally:
         os.close(keyboard)
     assert "hello bob<" in picture(tmp_path)  # the answer was there before the question: it is shown above it
+
+
+@needs_terminal
+def test_what_was_typed_while_the_terminal_was_asked_for_its_colors_is_for_the_command(tmp_path):
+    answer = b"\x1b]10;rgb:f8f8/f8f8/f2f2\x07\x1b]11;rgb:2828/2a2a/3636\x07\x1b[?62;22c"  # its text, its background, and what it is
+    pid, keyboard = at_a_keyboard([*PYCLISHOT, "-o", str(tmp_path / "shot.svg"), "--colors", "terminal", "printf 'name? '; read name; echo hello $name"])
+    try:
+        os.write(keyboard, b"bob\r")  # pyclishot has not started yet
+        screen = read_until(keyboard, QUESTIONS.encode())
+        os.write(keyboard, answer)
+        read_until(keyboard, b"shot.svg", screen)
+        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+    finally:
+        os.close(keyboard)
+    assert "hello bob<" in picture(tmp_path) and 'fill="#282a36"' in picture(tmp_path)  # in the window of that terminal
 
 
 def at_a_keyboard(argv):
