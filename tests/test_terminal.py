@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window
-from pyclishot.theme import BASH, BLUE, CYAN, DARK, DIM, FG, GREEN, JOINT, KALI, NAME, NUMBER, OPTION, POWERSHELL, PURPLE, QUOTED, RED, WHITE, YELLOW
+from pyclishot.theme import BASH, BLUE, CYAN, DARK, DIM, FG, GREEN, JOINT, KALI, MAC_BROWN, NAME, NUMBER, OPTION, POWERSHELL, PURPLE, QUOTED, RED, WHITE, YELLOW
 
 CAPTURES = Path(__file__).parent / "captures"
 ACUTE = "\N{COMBINING ACUTE ACCENT}"
@@ -570,6 +570,8 @@ def test_a_command_has_the_colors_that_the_terminal_of_the_theme_gives_it_while_
         ("user@ubuntu", GREEN, True), (":", None, False), ("~", BLUE, True), ("$ ", None, False), (command, None, False),
     ]  # fmt: skip
     assert prompt_line(command) == prompt_line(command, style=DARK.style) == [("❯ ", GREEN, True), (command, WHITE, True)]
+    # the brown window of a Mac: the prompt of a plain shell, and the command in bold, in the color of the text
+    assert prompt_line(command, style=MAC_BROWN.style) == [("$ ", GREEN, True), (command, None, True)]
 
 
 def test_a_highlight_is_shown_over_the_colors_of_a_command():
@@ -584,6 +586,7 @@ def test_the_prompt_of_the_theme_comes_before_each_command():
         return ["".join(text for text, _, _ in line) for line in window([("ls", "a\n"), ("echo " + "x" * 30, "")], cols=cols, theme=theme)]
 
     assert shown(DARK) == ["❯ ls", "a", "", "❯ echo " + "x" * 30]
+    assert shown(MAC_BROWN) == ["$ ls", "a", "", "$ echo " + "x" * 30]
     assert shown(BASH) == ["user@ubuntu:~$ ls", "a", "", "user@ubuntu:~$ echo " + "x" * 30]
     assert shown(POWERSHELL) == ["PS C:\\> ls", "a", "", "PS C:\\> echo " + "x" * 30]
     # the prompt of Kali takes two lines: the command is typed on the second one

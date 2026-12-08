@@ -217,8 +217,39 @@ BASH_LIGHT = replace(
     brightest=0.183,
 )  # fmt: skip
 
+# The window of a Mac in the colors that the SVG export of Rich gives a terminal: a charcoal window whose title bar has the
+# same color, muted colors, and the `$` of a plain shell as its prompt. The canvas and the glow, which Rich does not draw, are brown.
+MAC_BROWN = Theme(
+    shades={
+        FG: "#c5c8c6", WHITE: "#ffffff", MUTED: "#aeb0ae", DIM: "#9a9b99",
+        GREEN: "#98a84b", BLUE: "#6d93b7", PURPLE: "#a584ac", YELLOW: "#d0b344", RED: "#d57276", CYAN: "#68a0b3",
+    },
+    canvas=("#0a0806", "#21170b"),
+    shadow="#c98a2b",
+    window="#292929",
+    border="#747474",
+    title_bar="#292929",
+    separator="#292929",
+    buttons=("#ff5f57", "#febc2e", "#28c840"),
+    style=Style(prompt=((("$ ", GREEN, True),),), plain=(None, True)),
+)  # fmt: skip
+MAC_BROWN_LIGHT = replace(
+    MAC_BROWN,
+    shades={
+        FG: "#2b2824", WHITE: "#14120f", MUTED: "#57524b", DIM: "#756f67",
+        GREEN: "#6d7836", BLUE: "#4d769d", PURPLE: "#8c6594", YELLOW: "#867122", RED: "#c7464b", CYAN: "#467a8b",
+    },
+    canvas=("#fbf6ec", "#f0dfc4"),
+    window="#fdfbf7",
+    border="#d5cdc0",
+    title_bar="#fdfbf7",
+    separator="#fdfbf7",
+    brightest=0.176,
+)  # fmt: skip
+
 THEMES = {
     "mac": (DARK, LIGHT),
+    "mac-brown": (MAC_BROWN, MAC_BROWN_LIGHT),
     "kali": (KALI, KALI_LIGHT),
     "powershell": (POWERSHELL, POWERSHELL_LIGHT),
     "bash": (BASH, BASH_LIGHT),

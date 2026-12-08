@@ -167,13 +167,28 @@ def test_each_color_of_a_theme_can_be_read_on_its_window(theme):
 
 
 def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_colors_only():
-    assert list(THEMES) == ["mac", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
+    assert list(THEMES) == ["mac", "mac-brown", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
     for dark, light in THEMES.values():
         assert luminance(*parts(dark.window)) < 0.05 and luminance(*parts(light.window)) > 0.9
         assert dark.style is light.style  # the same title bar and the same prompt
         assert (
             dark.brightest == 1 and contrast("#ffffff", light.window) < 1.05 and 4.4 < (luminance(*parts(light.window)) + 0.05) / (light.brightest + 0.05) < 4.6
         )
+
+
+def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors():
+    lines = [[("$ ", GREEN, True), ("ls", None, True)], [("plain ", None, False), ("red", RED, False)]]
+    for mac, theme in zip(THEMES["mac"], THEMES["mac-brown"], strict=True):
+        svg, default = build_svg(lines, "git - log", theme=theme)[0], build_svg(lines, "git - log", theme=mac)[0]
+        # the same window with the same text at the same places: the two pictures differ by their colors only
+        assert svg != default and re.sub(r"#[0-9a-f]{6}", "#", svg) == re.sub(r"#[0-9a-f]{6}", "#", default)
+        # the three dots of a Mac at the left end of the title bar, in colors of its own, and the title after them
+        assert theme.buttons == ("#ff5f57", "#febc2e", "#28c840") != BUTTONS
+        assert all(f'<circle cx="{x}" cy="61.0" r="6" fill="{color}"/>' in svg for x, color in zip((66, 86, 106), theme.buttons, strict=True))
+        assert f'<text x="134" y="65.5" font-size="12.5" fill="{theme.shade(MUTED)}">git - <tspan fill="{theme.shade(CYAN)}">log</tspan></text>' in svg
+        # the title bar has the color of the window, and no line shows under it
+        assert theme.title_bar == theme.separator == theme.window != mac.window
+        assert f'<tspan fill="{theme.shade(GREEN)}" font-weight="bold">$ </tspan><tspan fill="{theme.shade(FG)}" font-weight="bold">ls</tspan>' in svg
 
 
 def numbers(element):

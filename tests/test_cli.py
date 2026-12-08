@@ -54,6 +54,7 @@ def shown(svg_path):
         ("git/git-no-background", ["--no-background", *GIT]),
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("git/git-no-topbar", ["--no-topbar", *GIT]),
+        ("git/git-mac-brown", ["--theme", "mac-brown", *GIT]),
         ("git/git-kali", ["--theme", "kali", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
@@ -229,6 +230,27 @@ def test_theme_draws_the_title_bar_the_prompt_and_the_colors_of_another_terminal
     # the glyphs of the prompt are drawn with the colors of the theme
     prompt = [rgb.getpixel((x, y)) for x in range(148, 800) for y in range(204, 204 + 44 * (len(first) - 1))]  # the command ends before 800
     assert all(any(close_to(pixel, theme.shade(color), 30) for pixel in prompt) for color in colors.values())
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors_with_a_dollar_as_its_prompt(tmp_path, light):
+    theme = THEMES["mac-brown"][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", "mac-brown", *light, *GIT])
+    assert shown(out.with_suffix(".svg"))[:2] == [COMMAND, f"$ {COMMAND}"]  # the title is the command, as in the default window
+    with Image.open(out) as png:
+        assert png.size == (1644, 808)  # at the default scale: the size of the default window
+        rgb = png.convert("RGB")
+    assert close_to(rgb.getpixel((2, 2)), theme.canvas[0]) and theme.canvas != THEMES["mac"][bool(light)].canvas
+    assert close_to(rgb.getpixel((1400, 668)), theme.window, 4)
+    # the three dots at the left end of the title bar, which has the color of the window
+    assert [close_to(rgb.getpixel((132 + 40 * i, 122)), color, 4) for i, color in enumerate(theme.buttons)] == [True] * 3
+    assert close_to(rgb.getpixel((1400, 122)), theme.window, 4) and close_to(rgb.getpixel((1400, 158)), theme.window, 4)  # in the bar, and under it
+    # the glyphs: the green prompt, then the command in the color of the text
+    prompt = [rgb.getpixel((x, y)) for x in range(148, 168) for y in range(204, 240)]
+    command = [rgb.getpixel((x, y)) for x in range(182, 640) for y in range(204, 240)]
+    assert any(close_to(pixel, theme.shade(GREEN), 30) for pixel in prompt) and not any(close_to(pixel, theme.shade(GREEN), 30) for pixel in command)
+    assert any(close_to(pixel, theme.shade(None), 30) for pixel in command)
 
 
 def test_the_theme_by_default_is_mac_and_a_name_is_read_whatever_its_case(tmp_path):

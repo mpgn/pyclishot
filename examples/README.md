@@ -12,6 +12,9 @@ pyclishot -o git-no-background.png --no-background "git log --oneline --graph -8
 pyclishot -o git-social.png --social @mpgn_x64 "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8" @git.ansi
 
+# git in the brown window of a Mac
+pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8" @git.ansi
+
 # git in the window of another terminal: Kali, PowerShell, then bash in the terminal of Ubuntu
 pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8" @git.ansi
