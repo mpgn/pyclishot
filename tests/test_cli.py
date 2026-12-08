@@ -313,6 +313,31 @@ def test_by_default_a_long_line_widens_the_window_and_cols_fixes_the_width(tmp_p
     assert shown(out)[2:] == ["y" * 210, "y" * 210, "y" * 30] and width() == round(210 * 14 * 0.602 + 60) + 88
 
 
+def test_a_command_too_long_for_the_widest_window_does_not_widen_it(tmp_path):
+    out, saved = tmp_path / "shot.png", tmp_path / "saved.txt"
+    svg = out.with_suffix(".svg")
+    saved.write_text("x" * 150 + "\nshort\n")
+    main(["-o", str(out), "c" * 300, f"@{saved}"])
+    # 210 columns would not hold the command either: it is cut at the width of the output, which the window has
+    assert shown(svg)[1:] == ["❯ " + "c" * 148, "c" * 150, "c" * 2, "x" * 150, "short"]
+    with Image.open(out) as png:
+        assert png.width == 2 * (round(150 * 14 * 0.602 + 60) + 88)
+    # with an output that fits in the terminal, the command is cut at the 120 columns of the terminal
+    saved.write_text("short\n")
+    main(["-o", str(out), "c" * 300, f"@{saved}"])
+    assert shown(svg)[1:] == ["❯ " + "c" * 118, "c" * 120, "c" * 62, "short"]
+    with Image.open(out) as png:
+        assert png.width == 2 * (round(120 * 14 * 0.602 + 60) + 88)
+    # the limit: a command that 210 columns hold is whole, and one more character cuts it
+    main(["-o", str(svg), "c" * 208, f"@{saved}"])
+    assert shown(svg)[1:] == ["❯ " + "c" * 208, "short"]
+    main(["-o", str(svg), "c" * 209, f"@{saved}"])
+    assert shown(svg)[1:] == ["❯ " + "c" * 118, "c" * 91, "short"]
+    # --cols still cuts where it says
+    main(["-o", str(svg), "--cols", "200", "c" * 300, f"@{saved}"])
+    assert shown(svg)[1:] == ["❯ " + "c" * 198, "c" * 102, "short"]
+
+
 def test_by_default_a_command_sees_120_columns_and_its_long_line_is_kept_whole(tmp_path):
     out = tmp_path / "shot.svg"
     columns = f'{PYTHON} -c "import shutil; print(shutil.get_terminal_size().columns)"'

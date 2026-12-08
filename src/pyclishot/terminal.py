@@ -572,16 +572,26 @@ def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DAR
     return [*style.prompt[-1], *parts]
 
 
-def prompt_lines(command: str, highlights: Sequence[str] = (), cols: int = 120, style: Style = DARK.style) -> list[Line]:
-    """The lines of the prompt of `style` as a terminal `cols` columns wide shows them: a long command goes on at the start of the next line."""
+def prompt_rows(command: str, highlights: Sequence[str], cols: int, style: Style) -> tuple[list[Line], bool]:
+    """The lines of the prompt of `style` as a terminal `cols` columns wide shows them, and whether one of them had no room there.
+
+    A command that has no room goes on at the start of the next line.
+    """
     lines: list[Line] = []
+    cut = False
     for line in (*style.prompt[:-1], prompt_line(command, highlights, style)):
         screen = Screen(cols)
         for text, color, bold in line:
             screen.color, screen.bold = color, bold
             screen.write(text)
         lines += screen.shown()
-    return lines
+        cut = cut or screen.wrapped
+    return lines, cut
+
+
+def prompt_lines(command: str, highlights: Sequence[str] = (), cols: int = 120, style: Style = DARK.style) -> list[Line]:
+    """The lines of the prompt of `style` as a terminal `cols` columns wide shows them: a long command goes on at the start of the next line."""
+    return prompt_rows(command, highlights, cols, style)[0]
 
 
 def is_cut_mark(line: Line) -> bool:
@@ -618,13 +628,20 @@ def window(
 
     With `head` or `tail`, only that many lines of the start or of the end of each output are shown. The terminal is `cols`
     columns wide, and a longer line goes on at the start of the next one. With `widest`, such a line is kept whole instead,
-    up to that many columns: this goes for a command, and for the output that has the line. The prompt is the one of the
+    up to that many columns: this goes for a command, and for the output that has the line. A command that is too long
+    even for `widest` columns cannot be kept whole, so it does not widen the window: it goes on at the next line where the
+    longest of the other lines ends, and after `cols` columns when they are all shorter. The prompt is the one of the
     terminal that `theme` looks like, and a command has the colors that this terminal gives it while it is typed.
     """
+    room = max(cols, widest or 0)  # the columns that a command may take to stay on one line
+    drawn = [(command, *prompt_rows(command, highlights, room, theme.style), ends_only(output_lines(raw, cols, widest), head, tail)) for command, raw in blocks]
+    # the width of the window without the commands that have no room: these are then cut at that width, not at the widest one
+    whole = [line for _, prompt, cut, output in drawn for line in ([] if cut else prompt) + output]
+    needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])
     lines: list[Line] = []
-    for command, raw in blocks:
+    for command, prompt, cut, output in drawn:
         if lines:
             lines.append([])
-        lines += prompt_lines(command, highlights, max(cols, widest or 0), theme.style)
-        lines += ends_only(output_lines(raw, cols, widest), head, tail)
+        lines += prompt_rows(command, highlights, needed, theme.style)[0] if cut and needed < room else prompt
+        lines += output
     return lines

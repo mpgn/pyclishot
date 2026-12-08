@@ -456,9 +456,42 @@ def test_with_a_widest_width_a_long_command_stays_on_one_line_and_each_output_is
         "❯ b",
         "ab" + " " * 17 + "X",  # this output fits in 20 columns: its last column is the 20th
         "",
-        "❯ " + "z" * 48,  # a command longer than the widest width goes on at the next line
-        "z" * 12,
+        "❯ " + "z" * 28,  # a command longer than the widest width cannot be whole: it is cut where the longest of the other lines ends
+        "z" * 30,
+        "z" * 2,
     ]
+
+
+def test_a_command_too_long_for_the_widest_width_is_cut_at_the_width_that_the_other_lines_need():
+    def texts(*args, **kwargs):
+        return ["".join(text for text, _, _ in line) for line in window(*args, **kwargs)]
+
+    long = "z" * 60  # 62 columns with its prompt: more than the widest width, which is 50 here
+    # the output has a line that is longer than the terminal: the command is cut at the width of that line, not at the widest width
+    assert texts([(long, "y" * 30 + "\n")], cols=20, widest=50) == ["❯ " + "z" * 28, "z" * 30, "z" * 2, "y" * 30]
+    # every other line fits in the terminal: the command is cut at the width of the terminal
+    assert texts([(long, "ok\n")], cols=20, widest=50) == ["❯ " + "z" * 18, "z" * 20, "z" * 20, "z" * 2, "ok"]
+    # a line of the output takes the widest width: so does the command
+    assert texts([(long, "y" * 50 + "\n")], cols=20, widest=50) == ["❯ " + "z" * 48, "z" * 12, "y" * 50]
+    # the command of another block, which is whole, is a line like the others: here the longest one
+    assert texts([("a" * 33, ""), (long, "")], cols=20, widest=50) == ["❯ " + "a" * 33, "", "❯ " + "z" * 33, "z" * 27]
+    # two commands that are too long: neither one sets the width
+    twice = texts([(long, ""), (long, "y" * 30 + "\n")], cols=20, widest=50)
+    assert twice == ["❯ " + "z" * 28, "z" * 30, "z" * 2, "", "❯ " + "z" * 28, "z" * 30, "z" * 2, "y" * 30]
+    # a line of the output that is not shown does not count
+    assert texts([(long, "y" * 40 + "\nshort\n")], cols=20, widest=50, tail=1) == ["❯ " + "z" * 18, "z" * 20, "z" * 20, "z" * 2, "…", "short"]
+    # the limit: a command that takes the widest width exactly is whole, and one more column cuts it
+    assert texts([("z" * 48, "ok\n")], cols=20, widest=50) == ["❯ " + "z" * 48, "ok"]
+    assert texts([("z" * 49, "ok\n")], cols=20, widest=50) == ["❯ " + "z" * 18, "z" * 20, "z" * 11, "ok"]
+    # the command keeps its colors and its highlight in the lines that it is cut into
+    assert window([("echo " + "x" * 50 + " host", "y" * 30 + "\n")], ["host"], cols=20, widest=50) == [
+        [("❯ ", GREEN, True), ("echo " + "x" * 23, WHITE, True)],
+        [("x" * 27 + " ", WHITE, True), ("ho", CYAN, True)],
+        [("st", CYAN, True)],
+        [("y" * 30, None, False)],
+    ]
+    # in the window of another terminal, the lines of the prompt that come before the command are left as they are
+    assert texts([(long, "y" * 30 + "\n")], cols=20, widest=50, theme=KALI) == ["┌──(kali㉿kali)-[~]", "└─$ " + "z" * 26, "z" * 30, "z" * 4, "y" * 30]
 
 
 def test_huge_counts_are_harmless():

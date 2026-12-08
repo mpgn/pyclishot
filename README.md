@@ -108,6 +108,8 @@ pyclishot -o grep.png 'git grep -n "^def " src/pyclishot/cli.py'
 
 The command still runs in a terminal of 120 columns. A program that fits its output to the terminal, as `pytest` does with its rules and `ls` with its columns, prints it 120 columns wide, however wide the window gets.
 
+A command that is too long for 210 columns cannot be kept whole, so it does not widen the window. It goes on at the next line where the longest line of the output ends, or after 120 columns when the output is narrower.
+
 To fix the width, give `--cols N`: the command sees a terminal of `N` columns, the window is no wider, and a longer line goes on at the start of the next one.
 
 ### A light window
@@ -223,7 +225,7 @@ To shorten a long output, delete lines from the file and leave a line that holds
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
-| `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. |
+| `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--theme NAME` | Draw the window of another terminal: `kali`, `powershell` or `bash`, in place of `mac`, the default. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
 | `--light` | Draw a light window: dark text on white. Each theme has one. |
