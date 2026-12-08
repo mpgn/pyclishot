@@ -246,6 +246,9 @@ def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors_with_a_dollar
     # the three dots at the left end of the title bar, which has the color of the window
     assert [close_to(rgb.getpixel((132 + 40 * i, 122)), color, 4) for i, color in enumerate(theme.buttons)] == [True] * 3
     assert close_to(rgb.getpixel((1400, 122)), theme.window, 4) and close_to(rgb.getpixel((1400, 158)), theme.window, 4)  # in the bar, and under it
+    # the title, after the dots, has the color of the text: it is not grayer, as it is in the default window
+    title = [rgb.getpixel((x, y)) for x in range(268, 690) for y in range(104, 136)]
+    assert any(close_to(pixel, theme.shade(None), 8) for pixel in title) and not close_to(rgb.getpixel((1400, 122)), theme.shade(None), 60)
     # the glyphs: the green prompt, then the command in the color of the text
     prompt = [rgb.getpixel((x, y)) for x in range(148, 168) for y in range(204, 240)]
     command = [rgb.getpixel((x, y)) for x in range(182, 640) for y in range(204, 240)]

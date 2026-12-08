@@ -35,7 +35,7 @@
 <circle cx="66" cy="61.0" r="6" fill="#ff5f57"/>
 <circle cx="86" cy="61.0" r="6" fill="#febc2e"/>
 <circle cx="106" cy="61.0" r="6" fill="#28c840"/>
-<text x="134" y="65.5" font-size="12.5" fill="#aeb0ae">git log --oneline --graph -8</text>
+<text x="134" y="65.5" font-size="12.5" fill="#c5c8c6">git log --oneline --graph -8</text>
 <text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#98a84b" font-weight="bold">$ </tspan><tspan fill="#c5c8c6" font-weight="bold">git log --oneline --graph -8</tspan></text>
 <text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#c5c8c6">*   </tspan><tspan fill="#d0b344">f271609f (</tspan><tspan fill="#68a0b3" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#98a84b" font-weight="bold">main</tspan><tspan fill="#d0b344">)</tspan><tspan fill="#c5c8c6"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
 <text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#d57276">|</tspan><tspan fill="#98a84b">\</tspan></text>

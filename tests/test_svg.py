@@ -171,7 +171,7 @@ def test_the_light_theme_draws_dark_text_on_a_white_window():
     svg, width, height = build_svg(lines, "git - log", theme=LIGHT)
     assert (width, height) == build_svg(lines, "git - log")[1:]
     assert 'rx="12" fill="#ffffff"/>' in svg
-    assert 'fill="#57606a">git - <tspan fill="#1b7c83">log</tspan></text>' in svg
+    assert 'fill="#3e444c">git - <tspan fill="#1b7c83">log</tspan></text>' in svg
     assert '<tspan fill="#1a7f37" font-weight="bold">❯ </tspan><tspan fill="#0d1117" font-weight="bold">ls</tspan>' in svg
     assert '<tspan fill="#24292f">plain </tspan><tspan fill="#cf222e">red</tspan>' in svg
     # no text has the shade that it has in the dark theme, and only the dots of the title bar are of the same color
@@ -184,6 +184,12 @@ def test_each_color_of_a_theme_can_be_read_on_its_window(theme):
     assert set(theme.shades) == {FG, MUTED, *ANSI}  # a shade for each color that a text can have
     assert min(contrast(shade, theme.window) for shade in theme.shades.values()) > 4
     assert contrast(theme.shades[MUTED], theme.title_bar) > 4 and contrast(theme.shades[CYAN], theme.title_bar) > 4
+
+
+@pytest.mark.parametrize("theme", [theme for pair in THEMES.values() for theme in pair], ids=[f"{name}{light}" for name in THEMES for light in ("", "-light")])
+def test_the_title_of_a_theme_is_easy_to_read_in_its_bar_and_no_stronger_than_the_text(theme):
+    title, text = (contrast(theme.shades[color], theme.title_bar) for color in (MUTED, FG))
+    assert 7 < title <= text
 
 
 def test_a_dim_text_that_has_a_color_is_drawn_in_that_color_a_third_of_the_way_to_the_window():
@@ -230,7 +236,8 @@ def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors():
         # the three dots of a Mac at the left end of the title bar, in colors of its own, and the title after them
         assert theme.buttons == ("#ff5f57", "#febc2e", "#28c840") != BUTTONS
         assert all(f'<circle cx="{x}" cy="61.0" r="6" fill="{color}"/>' in svg for x, color in zip((66, 86, 106), theme.buttons, strict=True))
-        assert f'<text x="134" y="65.5" font-size="12.5" fill="{theme.shade(MUTED)}">git - <tspan fill="{theme.shade(CYAN)}">log</tspan></text>' in svg
+        assert f'<text x="134" y="65.5" font-size="12.5" fill="{theme.shade(FG)}">git - <tspan fill="{theme.shade(CYAN)}">log</tspan></text>' in svg
+        assert theme.shade(MUTED) == theme.shade(FG) and mac.shade(MUTED) != mac.shade(FG)  # the title is as strong as the text, not grayer
         # the title bar has the color of the window, and no line shows under it
         assert theme.title_bar == theme.separator == theme.window != mac.window
         assert f'<tspan fill="{theme.shade(GREEN)}" font-weight="bold">$ </tspan><tspan fill="{theme.shade(FG)}" font-weight="bold">ls</tspan>' in svg

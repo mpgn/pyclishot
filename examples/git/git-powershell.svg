@@ -32,12 +32,12 @@
 <path d="M44,78v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#1f1f1f"/>
 <line x1="44" y1="78" x2="778" y2="78" stroke="#2b2b2b"/>
 <rect x="44" y="44" width="734" height="316" rx="12" fill="none" stroke="#333333" stroke-width="1"/>
-<g fill="none" stroke="#a8a8a8" stroke-width="1.1" stroke-linecap="round">
+<g fill="none" stroke="#bababa" stroke-width="1.1" stroke-linecap="round">
 <path d="M660,61.0h10"/>
 <rect x="704" y="56.0" width="10" height="10"/>
 <path d="M748,56.0l10,10M758,56.0l-10,10"/>
 </g>
-<text x="74" y="65.5" font-size="12.5" fill="#a8a8a8">Windows PowerShell</text>
+<text x="74" y="65.5" font-size="12.5" fill="#bababa">Windows PowerShell</text>
 <text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#cccccc">PS C:\&gt; </tspan><tspan fill="#f9f1a5">git</tspan><tspan fill="#cccccc"> log </tspan><tspan fill="#797979">--oneline</tspan><tspan fill="#cccccc"> </tspan><tspan fill="#797979">--graph</tspan><tspan fill="#cccccc"> </tspan><tspan fill="#f2f2f2">-8</tspan></text>
 <text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#cccccc">*   </tspan><tspan fill="#f9f1a5">f271609f (</tspan><tspan fill="#61d6d6" font-weight="bold">HEAD -&gt; </tspan><tspan fill="#16c60c" font-weight="bold">main</tspan><tspan fill="#f9f1a5">)</tspan><tspan fill="#cccccc"> Merge pull request #1194 from archidote/feat/wds_mdt</tspan></text>
 <text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#e74856">|</tspan><tspan fill="#16c60c">\</tspan></text>

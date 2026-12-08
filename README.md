@@ -157,7 +157,7 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 | Theme | The window that it draws |
 | --- | --- |
 | `mac` | The default: three colored dots, the first command as the title, and a green `❯` before each command. |
-| `mac-brown` | The window of `mac` in other colors: a charcoal window on a brown background, with a title bar of the same color and softer colors for the text. A green `$` comes before each command. |
+| `mac-brown` | The window of `mac` in other colors: a charcoal window on a brown background, with a title bar of the same color and softer colors for the text. The title is as bright as the text, and a green `$` comes before each command. |
 | `kali` | The terminal of Kali Linux. The prompt takes two lines, `┌──(kali㉿kali)-[~]` then `└─$`, and the command has the colors that zsh gives it there: the names of the programs and the options in green, a text in quotes in yellow. |
 | `powershell` | PowerShell in Windows Terminal, on black. The prompt is `PS C:\>`, the names of the programs are yellow and the options gray. |
 | `bash` | bash in the terminal of Ubuntu: its aubergine window, and the prompt `user@ubuntu:~$` in green and blue. |
@@ -233,7 +233,7 @@ To shorten a long output, delete lines from the file and leave a line that holds
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, the same window in other colors, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
 | `--light` | Draw a light window: dark text on white. Each theme has one. |
-| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the gray of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
+| `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners: a site that does not keep the transparency fills them with a color of its own. |
 

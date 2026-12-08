@@ -4,6 +4,8 @@ import colorsys
 from dataclasses import dataclass, replace
 
 # The colors that a text can have. A screen keeps their names, and each theme has its own shade of them.
+# MUTED is the color of what the title bar writes. It is a little grayer than the text, so that the title does not draw the eye
+# before the output does, and no more than that: a title must be easy to read in a picture that is shown small.
 FG, WHITE, MUTED, DIM = "fg", "white", "muted", "dim"  # WHITE is the strongest one: nearly black in the light theme
 GREEN, BLUE, PURPLE, YELLOW, RED, CYAN = "green", "blue", "purple", "yellow", "red", "cyan"
 
@@ -122,7 +124,7 @@ class Theme:
 
 DARK = Theme(
     shades={
-        FG: "#c9d1d9", WHITE: "#e6edf3", MUTED: "#8b949e", DIM: "#6e7681",
+        FG: "#c9d1d9", WHITE: "#e6edf3", MUTED: "#aab2bc", DIM: "#6e7681",
         GREEN: "#56d364", BLUE: "#58a6ff", PURPLE: "#d2a8ff", YELLOW: "#e3b341", RED: "#f85149", CYAN: "#39c5cf",
     },
     canvas=("#05070b", "#120b24"),
@@ -134,7 +136,7 @@ DARK = Theme(
 )  # fmt: skip
 LIGHT = Theme(
     shades={
-        FG: "#24292f", WHITE: "#0d1117", MUTED: "#57606a", DIM: "#6e7781",
+        FG: "#24292f", WHITE: "#0d1117", MUTED: "#3e444c", DIM: "#6e7781",
         GREEN: "#1a7f37", BLUE: "#0969da", PURPLE: "#8250df", YELLOW: "#9a6700", RED: "#cf222e", CYAN: "#1b7c83",
     },
     canvas=("#f4f6fb", "#e7e0fb"),
@@ -152,7 +154,7 @@ LIGHT = Theme(
 # Kali Linux: the Kali-Dark and Kali-Light color schemes of its terminal, the prompt on two lines and the colors of its zsh
 KALI = Theme(
     shades={
-        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#c5c8d0", DIM: "#878b98",
+        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#e2e4e8", DIM: "#878b98",
         GREEN: "#5ebdab", BLUE: "#3889ff", PURPLE: "#ac77c2", YELLOW: "#fea44c", RED: "#fe4646", CYAN: "#49aee6",
     },
     canvas=("#05070b", "#0c1326"),
@@ -177,7 +179,7 @@ KALI = Theme(
 KALI_LIGHT = replace(
     KALI,
     shades={
-        FG: "#23252e", WHITE: "#0f1014", MUTED: "#565b66", DIM: "#6b707c",
+        FG: "#23252e", WHITE: "#0f1014", MUTED: "#3c404a", DIM: "#6b707c",
         GREEN: "#368375", BLUE: "#2670ef", PURPLE: "#9755b3", YELLOW: "#bb5d01", RED: "#d41919", CYAN: "#1774a7",
     },
     canvas=("#f4f6fb", "#dde7fb"),
@@ -191,7 +193,7 @@ KALI_LIGHT = replace(
 # PowerShell in Windows Terminal: the Campbell color scheme on black, One Half Light on white, and the colors of PSReadLine
 POWERSHELL = Theme(
     shades={
-        FG: "#cccccc", WHITE: "#f2f2f2", MUTED: "#a8a8a8", DIM: "#797979",
+        FG: "#cccccc", WHITE: "#f2f2f2", MUTED: "#bababa", DIM: "#797979",
         GREEN: "#16c60c", BLUE: "#3b78ff", PURPLE: "#dc00c2", YELLOW: "#f9f1a5", RED: "#e74856", CYAN: "#61d6d6",
     },
     canvas=("#050505", "#0d1420"),
@@ -212,7 +214,7 @@ POWERSHELL = Theme(
 POWERSHELL_LIGHT = replace(
     POWERSHELL,
     shades={
-        FG: "#383a42", WHITE: "#16171a", MUTED: "#55585f", DIM: "#696c77",
+        FG: "#383a42", WHITE: "#16171a", MUTED: "#464950", DIM: "#696c77",
         GREEN: "#408240", BLUE: "#017bb0", PURPLE: "#a626a4", YELLOW: "#9b6a01", RED: "#db3021", CYAN: "#077388",
     },
     canvas=("#f5f6f8", "#dfe6f3"),
@@ -226,7 +228,7 @@ POWERSHELL_LIGHT = replace(
 # bash in the terminal of Ubuntu: its aubergine window, the Tango colors, and the prompt that Debian and Ubuntu give to bash
 BASH = Theme(
     shades={
-        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#e8e8e8", DIM: "#a59ca3",
+        FG: "#ffffff", WHITE: "#ffffff", MUTED: "#f4f4f4", DIM: "#a59ca3",
         GREEN: "#8ae234", BLUE: "#729fcf", PURPLE: "#ad7fa8", YELLOW: "#e5c02a", RED: "#f03a3a", CYAN: "#34e2e2",
     },
     canvas=("#0a0510", "#2a0b26"),
@@ -249,7 +251,7 @@ BASH = Theme(
 BASH_LIGHT = replace(
     BASH,
     shades={
-        FG: "#171421", WHITE: "#000000", MUTED: "#4a4a4a", DIM: "#5e5c64",
+        FG: "#171421", WHITE: "#000000", MUTED: "#302f36", DIM: "#5e5c64",
         GREEN: "#208757", BLUE: "#12488b", PURPLE: "#a347ba", YELLOW: "#9a6d48", RED: "#c01c28", CYAN: "#1e7582",
     },
     canvas=("#fbf6f3", "#f6e2d9"),
@@ -262,10 +264,11 @@ BASH_LIGHT = replace(
 )  # fmt: skip
 
 # The window of a Mac in the colors that the SVG export of Rich gives a terminal: a charcoal window whose title bar has the
-# same color, muted colors, and the `$` of a plain shell as its prompt. The canvas and the glow, which Rich does not draw, are brown.
+# same color, muted colors, and the `$` of a plain shell as its prompt. The title has the color of the text, as in that export.
+# The canvas and the glow, which Rich does not draw, are brown.
 MAC_BROWN = Theme(
     shades={
-        FG: "#c5c8c6", WHITE: "#ffffff", MUTED: "#aeb0ae", DIM: "#9a9b99",
+        FG: "#c5c8c6", WHITE: "#ffffff", MUTED: "#c5c8c6", DIM: "#9a9b99",
         GREEN: "#98a84b", BLUE: "#6d93b7", PURPLE: "#a584ac", YELLOW: "#d0b344", RED: "#d57276", CYAN: "#68a0b3",
     },
     canvas=("#0a0806", "#21170b"),
@@ -280,7 +283,7 @@ MAC_BROWN = Theme(
 MAC_BROWN_LIGHT = replace(
     MAC_BROWN,
     shades={
-        FG: "#2b2824", WHITE: "#14120f", MUTED: "#57524b", DIM: "#756f67",
+        FG: "#2b2824", WHITE: "#14120f", MUTED: "#2b2824", DIM: "#756f67",
         GREEN: "#6d7836", BLUE: "#4d769d", PURPLE: "#8c6594", YELLOW: "#867122", RED: "#c7464b", CYAN: "#467a8b",
     },
     canvas=("#fbf6ec", "#f0dfc4"),

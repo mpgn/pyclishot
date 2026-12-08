@@ -32,12 +32,12 @@
 <path d="M44,78v-22a12,12 0 0 1 12,-12h710a12,12 0 0 1 12,12v22z" fill="#1f2229"/>
 <line x1="44" y1="78" x2="778" y2="78" stroke="#191b21"/>
 <rect x="44" y="44" width="734" height="338" rx="12" fill="none" stroke="#3b3f4a" stroke-width="1"/>
-<g fill="none" stroke="#c5c8d0" stroke-width="1.1" stroke-linecap="round">
+<g fill="none" stroke="#e2e4e8" stroke-width="1.1" stroke-linecap="round">
 <path d="M692,61.0h10"/>
 <rect x="720" y="56.0" width="10" height="10"/>
 <path d="M748,56.0l10,10M758,56.0l-10,10"/>
 </g>
-<text x="365.85" y="65.5" font-size="12.5" fill="#c5c8d0">kali@kali: ~</text>
+<text x="365.85" y="65.5" font-size="12.5" fill="#e2e4e8">kali@kali: ~</text>
 <text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#5ebdab">┌──(</tspan><tspan fill="#3889ff" font-weight="bold">kali  kali</tspan><tspan fill="#5ebdab">)-[</tspan><tspan fill="#ffffff" font-weight="bold">~</tspan><tspan fill="#5ebdab">]</tspan></text>
 <circle cx="149.85" cy="111" r="6.1" fill="none" stroke="#3889ff" stroke-width="1.5"/><text x="149.85" y="114" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#3889ff">K</text>
 <text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="#5ebdab">└─</tspan><tspan fill="#3889ff" font-weight="bold">$</tspan><tspan fill="#ffffff"> </tspan><tspan fill="#5ebdab">git</tspan><tspan fill="#ffffff"> log </tspan><tspan fill="#5ebdab">--oneline</tspan><tspan fill="#ffffff"> </tspan><tspan fill="#5ebdab">--graph</tspan><tspan fill="#ffffff"> </tspan><tspan fill="#5ebdab">-8</tspan></text>
