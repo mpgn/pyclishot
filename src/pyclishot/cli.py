@@ -109,7 +109,7 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         help=f"the terminal that the window looks like: {', '.join(THEMES)} (default: mac). "
         "Each has its title bar, its prompt before a command and its colors; the commands still run in your own shell",
     )
-    p.add_argument("--light", action="store_true", help="draw a light window: dark text on white")
+    p.add_argument("--light", action="store_true", help="draw the light window of the theme: dark text on white, or on cream in dracula and solarized")
     p.add_argument(
         "--colors",
         metavar="terminal|FILE",

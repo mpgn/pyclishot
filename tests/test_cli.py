@@ -73,6 +73,10 @@ def shown(svg_path):
         ("git/git-social", ["--social", "@mpgn_x64", *GIT]),
         ("git/git-no-topbar", ["--no-topbar", *GIT]),
         ("git/git-mac-brown", ["--theme", "mac-brown", *GIT]),
+        ("git/git-dracula", ["--theme", "dracula", *GIT]),
+        ("git/git-dracula-light", ["--theme", "dracula", "--light", *GIT]),
+        ("git/git-solarized", ["--theme", "solarized", *GIT]),
+        ("git/git-solarized-light", ["--theme", "solarized", "--light", *GIT]),
         ("git/git-colors", ["--colors", str(DRACULA), *GIT]),
         ("git/git-kali", ["--theme", "kali", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
@@ -436,6 +440,38 @@ def test_theme_draws_the_title_bar_the_prompt_and_the_colors_of_another_terminal
     # the glyphs of the prompt are drawn with the colors of the theme
     prompt = [rgb.getpixel((x, y)) for x in range(148, 800) for y in range(204, 204 + 44 * (len(first) - 1))]  # the command ends before 800
     assert all(any(close_to(pixel, theme.shade(color), 30) for pixel in prompt) for color in colors.values())
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+@pytest.mark.parametrize("name", ["dracula", "solarized"])
+def test_the_themes_of_a_color_scheme_draw_the_window_of_a_mac_in_the_colors_of_dracula_and_of_solarized(tmp_path, name, light):
+    theme, mac = THEMES[name][bool(light)], THEMES["mac"][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", name, *light, *GIT])
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    assert shown(out.with_suffix(".svg"))[:2] == [COMMAND, f"❯ {COMMAND}"]  # the title is the command, after the prompt of the default window
+    # the output has the colors of the scheme: the hash of a commit in its yellow, the name of a branch in its green
+    assert f'<tspan fill="{theme.shade(YELLOW)}">f271609f (</tspan>' in svg and f'<tspan fill="{theme.shade(GREEN)}" font-weight="bold">main</tspan>' in svg
+    assert theme.shade(YELLOW) != mac.shade(YELLOW) and theme.shade(GREEN) != mac.shade(GREEN)
+    with Image.open(out) as png:
+        assert png.size == (1644, 808)  # at the default scale: the size of the default window
+        rgb = png.convert("RGB")
+    assert close_to(rgb.getpixel((2, 2)), theme.canvas[0]) and theme.canvas != mac.canvas
+    assert close_to(rgb.getpixel((1400, 668)), theme.window, 4) and theme.window != mac.window
+    # the three dots at the left end of the title bar, in colors of the scheme
+    assert [close_to(rgb.getpixel((132 + 40 * i, 122)), color, 4) for i, color in enumerate(theme.buttons)] == [True] * 3 and theme.buttons != mac.buttons
+    # the bar of Dracula has a tone of its own, the one of Solarized has the color of the window; under it, the window
+    assert close_to(rgb.getpixel((1400, 122)), theme.title_bar, 4) and close_to(rgb.getpixel((1400, 166)), theme.window, 4)
+    assert (theme.title_bar == theme.window) == (name == "solarized")
+    # the glyphs: the prompt in the green of the scheme, then the command in its strongest color
+    prompt = [rgb.getpixel((x, y)) for x in range(148, 168) for y in range(204, 240)]
+    command = [rgb.getpixel((x, y)) for x in range(182, 640) for y in range(204, 240)]
+    assert any(close_to(pixel, theme.shade(GREEN), 30) for pixel in prompt) and not any(close_to(pixel, theme.shade(GREEN), 30) for pixel in command)
+    assert any(close_to(pixel, theme.shade(WHITE), 30) for pixel in command)
+    # the title, in the color that the theme gives it: a little grayer than the text in Dracula, the one of the text in Solarized
+    assert f'font-size="12.5" fill="{theme.shade(MUTED)}">{COMMAND}</text>' in svg and (theme.shade(MUTED) == theme.shade(None)) == (name == "solarized")
+    title = [rgb.getpixel((x, y)) for x in range(268, 690) for y in range(106, 142)]
+    assert any(close_to(pixel, theme.shade(MUTED), 8) for pixel in title)
 
 
 @pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])

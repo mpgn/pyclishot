@@ -17,7 +17,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,300 lines of Python, in a wheel under 500 kB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,400 lines of Python, in a wheel under 500 kB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -138,6 +138,8 @@ By default, `pyclishot` draws the window of the pictures above, with the three d
 
 ```bash
 pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8"
+pyclishot -o git-dracula.png --theme dracula "git log --oneline --graph -8"
+pyclishot -o git-solarized-light.png --theme solarized --light "git log --oneline --graph -8"
 pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8"
 pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
@@ -146,6 +148,10 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 <p align="center">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-mac-brown.png"
        width="70%" alt="The output of git log drawn by pyclishot in a charcoal window with the three dots of a Mac, on a brown background, after a dollar prompt">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-dracula.png"
+       width="70%" alt="The same output drawn by pyclishot in the colors of the Dracula color scheme: a dark blue-gray window, pale yellow hashes, green and cyan names">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-solarized-light.png"
+       width="70%" alt="The same output drawn by pyclishot in the colors of Solarized Light: a cream window, gray-blue text, mustard hashes">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-kali.png"
        width="70%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-powershell.png"
@@ -158,14 +164,17 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 | --- | --- |
 | `mac` | The default: three colored dots, the first command as the title, and a green `❯` before each command. |
 | `mac-brown` | The window of `mac` in other colors: a charcoal window on a brown background, with a title bar of the same color and softer colors for the text. The title is as bright as the text, and a green `$` comes before each command. |
+| `dracula` | The window of `mac` in the colors of the [Dracula](https://draculatheme.com) color scheme: a dark blue-gray window, with its pink, its purple, its green and its pale yellow. What a program writes in blue is purple there, and what it writes in purple is pink, as in a terminal that has the scheme. With `--light`, the colors of Alucard, the light scheme of Dracula, on a cream window. |
+| `solarized` | The window of `mac` in the colors of the [Solarized](https://ethanschoonover.com/solarized/) color scheme: a dark teal window, or a cream one with `--light`. Solarized is soft on purpose: its text and its title have less contrast than in the other themes. A few of its colors would be too faint in a picture: they are a little lighter on the dark window, a little darker on the light one. |
 | `kali` | The terminal of Kali Linux. The prompt takes two lines, `┌──(kali㉿kali)-[~]` then `└─$`, and the command has the colors that zsh gives it there: the names of the programs and the options in green, a text in quotes in yellow. |
 | `powershell` | PowerShell in Windows Terminal, on black. The prompt is `PS C:\>`, the names of the programs are yellow and the options gray. |
 | `bash` | bash in the terminal of Ubuntu: its aubergine window, and the prompt `user@ubuntu:~$` in green and blue. |
 
 - A theme is a look, and nothing more. The command still runs in your own shell, on your machine: `--theme powershell` does not run PowerShell.
 - The prompt is the one of a new install: the names `kali` and `user`, the folder `~`. Nothing in it comes from your machine.
-- The title is the one that the terminal gives its window, `kali@kali: ~` for example. In `mac-brown` it is the first command, as in `mac`. `-t` writes another one.
+- The title is the one that the terminal gives its window, `kali@kali: ~` for example. In `mac-brown`, `dracula` and `solarized` it is the first command, as in `mac`. `-t` writes another one.
 - The other options do what they do in the default window. `--light` draws the light window of the theme, and `--social` writes your handle before the buttons.
+- In a terminal, Dracula and Solarized have colors that cannot be read on their own window: the bright black of Solarized is the color of its dark background. `dracula` and `solarized` are made for a picture: each of the 16 colors can be read there. A bright color is drawn as the plain one, bright white apart: it is the strongest color of the window. To draw the colors of a scheme exactly as a terminal has them, give them in a file with `--colors`, below.
 
 ### The colors of your terminal
 
@@ -295,8 +304,8 @@ pyclishot -o windows.png \
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
-| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, the same window in other colors, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
-| `--light` | Draw a light window: dark text on white. Each theme has one. Not with `--colors`: the window is then light when the background of these colors is lighter than their text. |
+| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
+| `--light` | Draw a light window: dark text on white, or on cream in `dracula` and `solarized`. Each theme has one. Not with `--colors`: the window is then light when the background of these colors is lighter than their text. |
 | `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
 | `--colors FILE` | The same, with the colors that `FILE` holds: a file that `--save-colors` wrote, or one that you wrote in the same way. For a script, for CI, and for a terminal that does not tell its colors. |
 | `--save-colors FILE` | With `--colors`, write the colors of the picture in `FILE`, for `--colors FILE`. |
@@ -322,7 +331,7 @@ The output is written to a screen as a terminal does it, and the picture shows t
 - **Progress bars and spinners.** A program that goes back to write over a line, or over the lines above it, shows its last state only: carriage returns, cursor moves and erasures are obeyed, and so are the rows that a program keeps still while the others scroll, as `apt` does for the bar at the bottom of the screen.
 - **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. With `--colors`, the 16 colors are the ones of your terminal, and no color is darkened. Bold is kept. Dim text is gray, and a dim text that has a color keeps it: the color is drawn nearer to the one of the window, as far as it can still be read. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
 - **Wide characters.** A Chinese, Japanese or Korean character takes two columns, and so do most emoji, as in a terminal.
-- **Links and handles.** In text that has no color of its own, URLs are blue and `@handles` are purple. With `--colors`, a URL keeps the color of the text when the blue of your terminal is hard to read on its background, and a handle when its purple is.
+- **Links and handles.** In text that has no color of its own, URLs have the blue of the theme and `@handles` its purple. With `--colors`, a URL keeps the color of the text when the blue of your terminal is hard to read on its background, and a handle when its purple is.
 - **The sign of Kali.** The `㉿` of the Kali prompt is not in the font of `pyclishot`. It is drawn as a shape, a K in a circle: the prompt is the same on every machine, with no font to install.
 - **Clearing.** When a command clears the screen, the picture shows what was printed after that.
 - **Boxes and trees.** The line-drawing character set that `pstree -G` and older programs switch to is drawn with the box characters of Unicode.

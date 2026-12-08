@@ -15,6 +15,12 @@ pyclishot -o git-no-topbar.png --no-topbar "git log --oneline --graph -8" @git.a
 # git in the brown window of a Mac
 pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8" @git.ansi
 
+# git in the colors of a color scheme: Dracula and Alucard, its light one, then Solarized, dark and light
+pyclishot -o git-dracula.png --theme dracula "git log --oneline --graph -8" @git.ansi
+pyclishot -o git-dracula-light.png --theme dracula --light "git log --oneline --graph -8" @git.ansi
+pyclishot -o git-solarized.png --theme solarized "git log --oneline --graph -8" @git.ansi
+pyclishot -o git-solarized-light.png --theme solarized --light "git log --oneline --graph -8" @git.ansi
+
 # git with the colors of a terminal: dracula.json holds those of a terminal with the Dracula color scheme, as --save-colors writes them
 pyclishot -o git-colors.png --colors dracula.json "git log --oneline --graph -8" @git.ansi
 

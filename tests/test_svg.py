@@ -250,10 +250,22 @@ def test_each_color_of_a_theme_can_be_read_on_its_window(theme):
     assert contrast(theme.shades[MUTED], theme.title_bar) > 4 and contrast(theme.shades[CYAN], theme.title_bar) > 4
 
 
-@pytest.mark.parametrize("theme", [theme for pair in THEMES.values() for theme in pair], ids=[f"{name}{light}" for name in THEMES for light in ("", "-light")])
+STRONG = [name for name in THEMES if name != "solarized"]  # the themes whose text stands out from the window: Solarized is soft, and means to be
+
+
+@pytest.mark.parametrize("theme", [theme for name in STRONG for theme in THEMES[name]], ids=[f"{name}{light}" for name in STRONG for light in ("", "-light")])
 def test_the_title_of_a_theme_is_easy_to_read_in_its_bar_and_no_stronger_than_the_text(theme):
     title, text = (contrast(theme.shades[color], theme.title_bar) for color in (MUTED, FG))
     assert 7 < title <= text
+
+
+@pytest.mark.parametrize("theme", THEMES["solarized"], ids=["solarized", "solarized-light"])
+def test_the_title_of_solarized_is_as_strong_as_its_text_in_a_bar_of_the_color_of_the_window(theme):
+    title, text = (contrast(theme.shades[color], theme.title_bar) for color in (MUTED, FG))
+    # no text of Solarized is easy to read as the titles of the other themes are: its title has the most that the scheme gives a text
+    assert 4.5 < title == text < 7 and theme.shades[MUTED] == theme.shades[FG]
+    assert theme.title_bar == theme.window != theme.separator  # a bar of another tone would take from that contrast; a line still shows where it ends
+    assert contrast(theme.shades[WHITE], theme.window) > 12  # the command, which pyclishot writes in the strongest color, is easy to read
 
 
 def test_a_dim_text_that_has_a_color_is_drawn_in_that_color_a_third_of_the_way_to_the_window():
@@ -282,13 +294,12 @@ def test_a_dim_color_of_a_theme_is_nearer_to_the_window_than_the_color_and_can_s
 
 
 def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_colors_only():
-    assert list(THEMES) == ["mac", "mac-brown", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
-    for dark, light in THEMES.values():
+    assert list(THEMES) == ["mac", "mac-brown", "dracula", "solarized", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
+    for name, (dark, light) in THEMES.items():
+        assert name == "solarized" or contrast("#ffffff", light.window) < 1.05  # a light window is white, or nearly: the cream of Solarized is the least white
         assert luminance(*parts(dark.window)) < 0.05 and luminance(*parts(light.window)) > 0.9
         assert dark.style is light.style  # the same title bar and the same prompt
-        assert (
-            dark.brightest == 1 and contrast("#ffffff", light.window) < 1.05 and 4.4 < (luminance(*parts(light.window)) + 0.05) / (light.brightest + 0.05) < 4.6
-        )
+        assert dark.brightest == 1 and 4.4 < (luminance(*parts(light.window)) + 0.05) / (light.brightest + 0.05) < 4.6
 
 
 DRACULA = ("#f8f8f2", "#282a36", ["#21222c", "#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd", "#f8f8f2", "#6272a4", "#ff6e6e", "#69ff94", "#ffffa5", "#d6acff", "#ff92df", "#a4ffff", "#ffffff"])  # fmt: skip
@@ -311,7 +322,8 @@ def test_a_theme_takes_the_colors_of_a_terminal_and_keeps_its_title_bar_and_its_
     # what a terminal has no color for can be told from the window, and what is written there can be read
     assert theme.canvas[0] != background and theme.canvas[1] != background and theme.shadow == palette[4]
     assert contrast(theme.border, background) > 1.2
-    assert (theme.title_bar == background) == (base.title_bar == base.window)
+    # a bar of the color of the window stays one, and so does the line under it: mac-brown has no line there, Solarized has one
+    assert (theme.title_bar == background) == (base.title_bar == base.window) and (theme.separator == background) == (base.separator == base.window)
     strongest, text, title, dim = (contrast(theme.shade(color), background) for color in (WHITE, FG, MUTED, DIM))
     assert strongest >= text >= title > dim >= 3
     # the title is a little grayer than the text where it is still easy to read in its bar, and has the color of the text if not
@@ -323,6 +335,70 @@ def test_a_theme_takes_the_colors_of_a_terminal_and_keeps_its_title_bar_and_its_
         f'rx="12" fill="{background}"/>' in svg and f'<tspan fill="{foreground}">text</tspan><tspan fill="{palette[9]}" font-weight="bold">red</tspan>' in svg
     )
     assert f'<stop offset="0" stop-color="{theme.canvas[0]}"/>' in svg
+
+
+# What the specification of each scheme gives a terminal, for its dark window then its light one: the color of the text, the one of the
+# window, then its red, green, yellow, blue, magenta and cyan. The text of Solarized is the tone that it gives to what stands out.
+SOLARIZED_COLORS = ["#dc322f", "#859900", "#b58900", "#268bd2", "#d33682", "#2aa198"]
+SCHEMES = {
+    "dracula": (
+        ("#f8f8f2", "#282a36", ["#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd"]),
+        ("#1f1f1f", "#fffbeb", ["#cb3a2a", "#14710a", "#846e15", "#644ac9", "#a3144d", "#036a96"]),
+    ),
+    "solarized": (("#93a1a1", "#002b36", SOLARIZED_COLORS), ("#586e75", "#fdf6e3", SOLARIZED_COLORS)),
+}
+
+
+def same_hue(color, other):
+    turn = abs(colorsys.rgb_to_hls(*parts(color))[0] - colorsys.rgb_to_hls(*parts(other))[0])
+    return min(turn, 1 - turn) < 0.01
+
+
+@pytest.mark.parametrize("light", [False, True], ids=["dark", "light"])
+@pytest.mark.parametrize("name", list(SCHEMES))
+def test_dracula_and_solarized_draw_the_window_of_a_mac_in_the_colors_of_the_scheme(name, light):
+    theme, mac = THEMES[name][light], THEMES["mac"][light]
+    text, window, colors = SCHEMES[name][light]
+    assert (theme.shade(None), theme.window) == (text, window)
+    # the same window with the same text at the same places, after the same prompt: the two pictures differ by their colors only
+    lines = [[("❯ ", GREEN, True), ("ls", WHITE, True)], [("plain ", None, False), ("red", RED, False), ("time", DIM, False)]]
+    svg, default = build_svg(lines, "git - log", theme=theme)[0], build_svg(lines, "git - log", theme=mac)[0]
+    assert theme.style == mac.style and svg != default and re.sub(r"#[0-9a-f]{6}", "#", svg) == re.sub(r"#[0-9a-f]{6}", "#", default)
+    assert f'rx="12" fill="{window}"/>' in svg and f'<tspan fill="{text}">plain </tspan>' in svg
+    # a color of the scheme is drawn as it is. One that is hard to read on the window keeps its hue and is brought to where it can be read:
+    # none of Dracula is, and those of Solarized stop at a contrast of 4, the least that a theme asks of a color
+    changed = []
+    for color, own in zip((RED, GREEN, YELLOW, BLUE, PURPLE, CYAN), colors, strict=True):
+        shade = theme.shade(color)
+        if contrast(own, window) > 4:
+            assert shade == own, (color, shade, own)
+        else:
+            assert same_hue(shade, own) and 4 < contrast(shade, window) < 4.1, (color, shade, own, contrast(shade, window))
+            changed.append(color)
+    assert changed == {"dracula": [[], []], "solarized": [[RED, PURPLE], [GREEN, YELLOW, BLUE, CYAN]]}[name][light]
+    # the three dots have the red, the yellow and the green of the scheme: on the cream of Alucard, its bright ones
+    dots = {"dracula": [("#ff5555", "#f1fa8c", "#50fa7b"), ("#d74c3d", "#9e841a", "#198d0c")], "solarized": [("#dc322f", "#b58900", "#859900")] * 2}[name][
+        light
+    ]
+    assert theme.buttons == dots and all(f'<circle cx="{x}" cy="61.0" r="6" fill="{color}"/>' in svg for x, color in zip((66, 86, 106), dots, strict=True))
+
+
+def test_a_dim_text_has_the_tone_that_dracula_and_solarized_give_to_what_matters_less_where_it_can_be_read():
+    dracula, alucard = THEMES["dracula"]
+    # the comments of Dracula are too dark for a text on its window: the color keeps its hue and gets a contrast of 4.5, as the dim text of kali and of powershell
+    assert dracula.shade(DIM) != "#6272a4" and same_hue(dracula.shade(DIM), "#6272a4") and 4.45 < contrast(dracula.shade(DIM), dracula.window) < 4.55
+    assert contrast("#6272a4", dracula.window) < 3.1 and alucard.shade(DIM) == "#6c664b"  # the comments of Alucard can be read as they are
+    # those of Solarized cannot be read on either window. On the dark one their tone keeps its hue and is brought to a contrast of 4, as the
+    # colors of the theme are. On the light one that would be its body text within a hair: a dim text has that tone, the nearest to the text
+    dark, light = THEMES["solarized"]
+    assert contrast("#586e75", dark.window) < 3 and contrast("#93a1a1", light.window) < 3
+    assert dark.shade(DIM) != "#586e75" and same_hue(dark.shade(DIM), "#586e75") and 4 < contrast(dark.shade(DIM), dark.window) < 4.1
+    assert light.shade(DIM) == "#657b83" and 4 < contrast(light.shade(DIM), light.window) < 4.2
+    # a dim text is fainter than the text, and can be told from it: least of all on the light window of Solarized
+    apart = [contrast(theme.shade(DIM), theme.shade(None)) for theme in (dracula, alucard, dark, light)]
+    assert all(now > least for now, least in zip(apart, (2.5, 2.5, 1.35, 1.2), strict=True)), apart
+    for theme in (dracula, alucard, dark, light):
+        assert 4 < contrast(theme.shade(DIM), theme.window) < contrast(theme.shade(None), theme.window)
 
 
 def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors():

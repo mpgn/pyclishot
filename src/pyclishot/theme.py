@@ -305,6 +305,73 @@ MAC_BROWN_LIGHT = replace(
     brightest=0.176,
 )  # fmt: skip
 
+# The window of a Mac in the colors of Dracula, and of Alucard, the light scheme of Dracula. As in a terminal that has the scheme, what
+# a program asks for in blue has the purple of Dracula, and what it asks for in purple has its pink. A dim text has the color that
+# Dracula gives to comments: on the dark window, where a text of that color could not be read, it is made lighter. The title bar, the
+# line under it, the border and the dots have colors of the scheme too.
+DRACULA = Theme(
+    shades={
+        FG: "#f8f8f2", WHITE: "#ffffff", MUTED: "#bec4d4", DIM: "#8390b7",
+        GREEN: "#50fa7b", BLUE: "#bd93f9", PURPLE: "#ff79c6", YELLOW: "#f1fa8c", RED: "#ff5555", CYAN: "#8be9fd",
+    },
+    canvas=("#0c0c11", "#1d1a33"),
+    shadow="#bd93f9",
+    window="#282a36",
+    border="#44475a",
+    title_bar="#21222c",
+    separator="#191a21",
+    buttons=("#ff5555", "#f1fa8c", "#50fa7b"),
+)  # fmt: skip
+DRACULA_LIGHT = replace(
+    DRACULA,
+    shades={
+        FG: "#1f1f1f", WHITE: "#1f1f1f", MUTED: "#464235", DIM: "#6c664b",
+        GREEN: "#14710a", BLUE: "#644ac9", PURPLE: "#a3144d", YELLOW: "#846e15", RED: "#cb3a2a", CYAN: "#036a96",
+    },
+    canvas=("#faf6e9", "#ebe4f3"),
+    shadow="#644ac9",
+    window="#fffbeb",
+    border="#ceccc0",
+    title_bar="#ece9df",
+    separator="#dedccf",
+    buttons=("#d74c3d", "#9e841a", "#198d0c"),
+    brightest=0.175,
+)  # fmt: skip
+
+# The window of a Mac in the colors of Solarized, dark and light. Solarized has little contrast, and means to: its text is softer than
+# the one of the other themes. The text has the tone that Solarized gives to what stands out, one step stronger than its body text,
+# so that a dim text can be told from it. The title has the color of the text, in a bar of the color of the window, where it is read
+# best. A color that has a contrast under 4 with the window, the least that a theme asks of a color, keeps its hue and is brought
+# to 4, no further: it stays near the one of Solarized. So is the tone that Solarized gives to what matters less, which a dim text has
+# on the dark window. On the light window that tone brought to 4 is its body text within a hair: a dim text has that one, and is
+# hard to tell from the text. The dots have the red, the yellow and the green of Solarized as they are.
+SOLARIZED = Theme(
+    shades={
+        FG: "#93a1a1", WHITE: "#fdf6e3", MUTED: "#93a1a1", DIM: "#6e8a92",
+        GREEN: "#859900", BLUE: "#268bd2", PURPLE: "#da5494", YELLOW: "#b58900", RED: "#e25653", CYAN: "#2aa198",
+    },
+    canvas=("#00141a", "#062f43"),
+    shadow="#268bd2",
+    window="#002b36",
+    border="#2a4a54",
+    title_bar="#002b36",
+    separator="#073642",
+    buttons=("#dc322f", "#b58900", "#859900"),
+)  # fmt: skip
+SOLARIZED_LIGHT = replace(
+    SOLARIZED,
+    shades={
+        FG: "#586e75", WHITE: "#002b36", MUTED: "#586e75", DIM: "#657b83",
+        GREEN: "#708000", BLUE: "#227ebf", PURPLE: "#d33682", YELLOW: "#997300", RED: "#dc322f", CYAN: "#23867f",
+    },
+    canvas=("#faf4e2", "#e3e7df"),
+    window="#fdf6e3",
+    border="#d6cfba",
+    title_bar="#fdf6e3",
+    separator="#eee8d5",
+    brightest=0.166,  # 4.5 to 1 with the window, as in the other themes: a color that a program chose is brought further than the shades above
+)  # fmt: skip
+
 
 def light(foreground: str, background: str) -> bool:
     """Whether a window of that background, with a text of that color, is a light one: its background is the brighter of the two."""
@@ -323,8 +390,9 @@ def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[s
         canvas = (mixed(background, accent, 0.04), mixed(background, accent, 0.14))
     else:  # a dark window: the canvas is darker still
         canvas = (mixed(background, "#000000", 0.55), mixed(mixed(background, "#000000", 0.3), accent, 0.12))
-    # in most themes the title bar has a color of its own
-    title_bar, separator = (mixed(background, foreground, 0.07), mixed(background, foreground, 0.13)) if theme.title_bar != theme.window else (background,) * 2
+    # in most themes the title bar has a color of its own, and so has the line under it: Solarized has that line under a bar of the color of the window
+    title_bar = mixed(background, foreground, 0.07) if theme.title_bar != theme.window else background
+    separator = mixed(background, foreground, 0.13) if theme.separator != theme.window else background
     muted = mixed(foreground, background, 0.2)  # the title: a little grayer than the text, where it is then as easy to read as in the themes
     return replace(
         theme,
@@ -350,6 +418,8 @@ def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[s
 THEMES = {
     "mac": (DARK, LIGHT),
     "mac-brown": (MAC_BROWN, MAC_BROWN_LIGHT),
+    "dracula": (DRACULA, DRACULA_LIGHT),
+    "solarized": (SOLARIZED, SOLARIZED_LIGHT),
     "kali": (KALI, KALI_LIGHT),
     "powershell": (POWERSHELL, POWERSHELL_LIGHT),
     "bash": (BASH, BASH_LIGHT),
