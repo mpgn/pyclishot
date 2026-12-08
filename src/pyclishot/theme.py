@@ -17,11 +17,50 @@ BUTTONS = ("#f85149", "#e3b341", "#56d364")  # the three dots of the title bar
 NAME, OPTION, NUMBER, QUOTED, JOINT = "name", "option", "number", "quoted", "joint"
 Written = tuple[str | None, bool]  # how a text is written: its color (None: the default foreground), and whether it is bold
 
+# A program can make a text dim and give it a color. The screen then puts DIMMED before the name of the color, and each theme draws
+# the color nearer to the one of its window: FADE of the way there, or less far, so that the text keeps a contrast of READABLE with the window.
+DIMMED = "dim "
+FADE = 1 / 3
+READABLE = 3
+
 
 def luminance(red: float, green: float, blue: float) -> float:
     """How bright the eye finds a color, from 0 for black to 1 for white."""
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (red, green, blue)]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(color: str, other: str) -> float:
+    """How well a color "#rrggbb" is told from another one: 1 for the same color, 21 for black and white."""
+    dark, bright = sorted(luminance(*(int(c[i : i + 2], 16) / 255 for i in (1, 3, 5))) for c in (color, other))
+    return (bright + 0.05) / (dark + 0.05)
+
+
+def dimmed(color: str | None) -> str:
+    """The color of a dim text that had that color. A dim text of the default foreground is gray, as one that had no color."""
+    return DIM if color in (None, FG, DIM) else DIMMED + color
+
+
+def faded(color: str, window: str) -> str:
+    """The color "#rrggbb" of a dim text on a window: FADE of the way from its color to the one of the window.
+
+    It stops before that if the text would be hard to read there, and a color that is already hard to read is kept as it is.
+    """
+    here, there = ([int(c[i : i + 2], 16) for i in (1, 3, 5)] for c in (color, window))
+
+    def at(part: float) -> str:
+        return "#{:02x}{:02x}{:02x}".format(*(round(a + (b - a) * part) for a, b in zip(here, there, strict=True)))
+
+    if contrast(at(FADE), window) >= READABLE:
+        return at(FADE)
+    near, far = 0.0, FADE  # the text can be read at `near`, or has its own color there, and cannot be read at `far`
+    for _ in range(8):  # each step halves the range where the farthest color that can be read is
+        part = (near + far) / 2
+        if contrast(at(part), window) >= READABLE:
+            near = part
+        else:
+            far = part
+    return at(near)
 
 
 def darkened(color: str, most: float) -> str:
@@ -71,8 +110,13 @@ class Theme:
     style: Style = Style()  # the window of pyclishot; a style cannot be changed, so the themes may share one
 
     def shade(self, color: str | None) -> str:
-        """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb"."""
+        """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb".
+
+        After DIMMED, the color is the one of a dim text: it is drawn nearer to the color of the window.
+        """
         color = color or FG
+        if color.startswith(DIMMED):
+            return faded(self.shade(color[len(DIMMED) :]), self.window)
         return self.shades[color] if color in self.shades else darkened(color, self.brightest)
 
 

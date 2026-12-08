@@ -6,7 +6,7 @@ from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, Style, Theme
+from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, Style, Theme, dimmed
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -233,7 +233,7 @@ class Screen:
             self.lines[end + n : end + n] = [[] for _ in range(-n)]
 
     def write(self, text: str) -> None:
-        color, bold = self.color or (DIM if self.dim else None), self.bold
+        color, bold = dimmed(self.color) if self.dim else self.color, self.bold
         if self.concealed:
             text = " " * columns(text)
         elif self.graphics[self.shifted]:

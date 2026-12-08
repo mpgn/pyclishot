@@ -8,7 +8,27 @@ import pytest
 
 from pyclishot.svg import build_svg
 from pyclishot.terminal import palette_color
-from pyclishot.theme import ANSI, BASH, BLUE, BUTTONS, CYAN, DARK, FG, GREEN, KALI, KALI_LIGHT, LIGHT, MUTED, POWERSHELL, RED, THEMES, WHITE, luminance
+from pyclishot.theme import (
+    ANSI,
+    BASH,
+    BLUE,
+    BUTTONS,
+    CYAN,
+    DARK,
+    DIM,
+    DIMMED,
+    FG,
+    GREEN,
+    KALI,
+    KALI_LIGHT,
+    LIGHT,
+    MUTED,
+    POWERSHELL,
+    RED,
+    THEMES,
+    WHITE,
+    luminance,
+)
 
 CYAN_SHADE, GREEN_SHADE, MUTED_SHADE, RED_SHADE, WHITE_SHADE = (DARK.shade(color) for color in (CYAN, GREEN, MUTED, RED, WHITE))
 
@@ -164,6 +184,31 @@ def test_each_color_of_a_theme_can_be_read_on_its_window(theme):
     assert set(theme.shades) == {FG, MUTED, *ANSI}  # a shade for each color that a text can have
     assert min(contrast(shade, theme.window) for shade in theme.shades.values()) > 4
     assert contrast(theme.shades[MUTED], theme.title_bar) > 4 and contrast(theme.shades[CYAN], theme.title_bar) > 4
+
+
+def test_a_dim_text_that_has_a_color_is_drawn_in_that_color_a_third_of_the_way_to_the_window():
+    lines = [[("cyan", CYAN, False), ("time", DIMMED + CYAN, False), ("path", DIM, False), ("bold", DIMMED + WHITE, True), ("own", DIMMED + "#d7afff", False)]]
+    dark, _, _ = build_svg(lines, "t")
+    spans = '<tspan fill="#39c5cf">cyan</tspan><tspan fill="#2a8992">time</tspan><tspan fill="#6e7681">path</tspan>'
+    assert spans + '<tspan fill="#9ea4aa" font-weight="bold">bold</tspan><tspan fill="#947ab2">own</tspan>' in dark
+    assert [round((2 * int("39c5cf"[i : i + 2], 16) + int(DARK.window[1:][i : i + 2], 16)) / 3) for i in (0, 2, 4)] == [0x2A, 0x89, 0x92]
+    # on white a third of the way would be too pale: the color stops where it can still be read. A color that a program chose is darkened first
+    light, _, _ = build_svg(lines, "t", theme=LIGHT)
+    spans = '<tspan fill="#1b7c83">cyan</tspan><tspan fill="#59a0a5">time</tspan><tspan fill="#6e7781">path</tspan>'
+    assert spans + '<tspan fill="#5e6064" font-weight="bold">bold</tspan><tspan fill="#b973ff">own</tspan>' in light
+    # a color that is already hard to read on the window is not made dimmer
+    assert DARK.shade(DIMMED + "#333333") == "#333333" and LIGHT.shade(DIMMED + "#eeeeee") != LIGHT.shade("#eeeeee") == "#777777"
+
+
+@pytest.mark.parametrize("theme", [theme for pair in THEMES.values() for theme in pair], ids=[f"{name}{light}" for name in THEMES for light in ("", "-light")])
+def test_a_dim_color_of_a_theme_is_nearer_to_the_window_than_the_color_and_can_still_be_read(theme):
+    for color in set(ANSI) - {FG, DIM}:
+        shade, dim = theme.shade(color), theme.shade(DIMMED + color)
+        third = "#{:02x}{:02x}{:02x}".format(*(round(255 * (2 * a + b) / 3) for a, b in zip(parts(shade), parts(theme.window), strict=True)))
+        assert 3 <= contrast(dim, theme.window) < 0.9 * contrast(shade, theme.window), (color, shade, dim)
+        # a third of the way to the window, or as far as the text can be read
+        assert dim == third if contrast(third, theme.window) >= 3 else contrast(dim, theme.window) < 3.05, (color, shade, dim, third)
+        assert all(min(a, b) <= c <= max(a, b) for a, b, c in zip(parts(shade), parts(theme.window), parts(dim), strict=True))
 
 
 def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_colors_only():

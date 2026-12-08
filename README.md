@@ -253,7 +253,7 @@ To shorten a long output, delete lines from the file and leave a line that holds
 The output is written to a screen as a terminal does it, and the picture shows the lines that this screen ends up with.
 
 - **Progress bars and spinners.** A program that goes back to write over a line, or over the lines above it, shows its last state only: carriage returns, cursor moves and erasures are obeyed, and so are the rows that a program keeps still while the others scroll, as `apt` does for the bar at the bottom of the screen.
-- **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. Bold is kept and dim text is gray. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
+- **Colors.** The 16 ANSI colors use the palette of the theme, dark or light. 256-color and 24-bit colors are drawn as they are. In a light window, the ones that are too pale to be read on white are darkened. Bold is kept. Dim text is gray, and a dim text that has a color keeps it: the color is drawn nearer to the one of the window, as far as it can still be read. Concealed text is left blank. Background colors, italic, underline and reverse video are not drawn.
 - **Wide characters.** A Chinese, Japanese or Korean character takes two columns, and so do most emoji, as in a terminal.
 - **Links and handles.** In text that has no color of its own, URLs are blue and `@handles` are purple.
 - **The sign of Kali.** The `㉿` of the Kali prompt is not in the font of `pyclishot`. It is drawn as a shape, a K in a circle: the prompt is the same on every machine, with no font to install.

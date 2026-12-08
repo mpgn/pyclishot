@@ -6,7 +6,28 @@ from pathlib import Path
 import pytest
 
 from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window
-from pyclishot.theme import BASH, BLUE, CYAN, DARK, DIM, FG, GREEN, JOINT, KALI, MAC_BROWN, NAME, NUMBER, OPTION, POWERSHELL, PURPLE, QUOTED, RED, WHITE, YELLOW
+from pyclishot.theme import (
+    BASH,
+    BLUE,
+    CYAN,
+    DARK,
+    DIM,
+    DIMMED,
+    FG,
+    GREEN,
+    JOINT,
+    KALI,
+    MAC_BROWN,
+    NAME,
+    NUMBER,
+    OPTION,
+    POWERSHELL,
+    PURPLE,
+    QUOTED,
+    RED,
+    WHITE,
+    YELLOW,
+)
 
 CAPTURES = Path(__file__).parent / "captures"
 ACUTE = "\N{COMBINING ACUTE ACCENT}"
@@ -342,8 +363,9 @@ def test_lines_that_only_look_like_docker_layers_are_all_kept():
         ("38;5;232", "#080808"), ("38;5;244", "#808080"), ("38;5;255", "#eeeeee"),  # then grays
         ("38;2;255;0;0", "#ff0000"), ("38;2;88;166;255", "#58a6ff"), ("38;2;1;2;3", "#010203"), ("38;2;300;0;0", "#ff0000"),  # red, green, blue
         ("38:5:203", "#ff5f5f"), ("38:2:1:2:3", "#010203"), ("38:2::1:2:3", "#010203"),  # the same, written with colons
-        ("2", DIM),
-        ("2;33", YELLOW),  # dim does not change a color
+        ("2", DIM), ("2;37", DIM), ("2;90", DIM), ("2;33;39", DIM),  # a dim text is gray when it has no color, the one of the foreground or gray
+        ("2;33", DIMMED + YELLOW), ("33;2", DIMMED + YELLOW), ("2;97", DIMMED + WHITE), ("2;38;5;203", DIMMED + "#ff5f5f"),  # and it keeps another color
+        ("2;33;22", YELLOW),  # no longer dim
         ("38;5;203;39", None), ("31;0", None), ("31;", None),  # back to the default
         ("38", None), ("38;5", None), ("38;5;256", None), ("38;2;1;2", None), ("38;7", None), ("38;5;", None), ("38:5", None),  # not well formed
     ],
@@ -355,6 +377,20 @@ def test_colors(code, color):
 def test_bold_and_reset():
     assert output_lines("a \x1b[1;31mb\x1b[0m c \x1b[1md\x1b[m", 120) == [[("a ", None, False), ("b", RED, True), (" c ", None, False), ("d", None, True)]]
     assert output_lines("\x1b[1;2mx\x1b[22my", 120) == [[("x", DIM, True), ("y", None, False)]]
+
+
+def test_a_dim_text_keeps_its_color_and_its_weight_until_it_is_no_longer_dim():
+    # as rich writes the time of a log line: dim and cyan, then a path that is dim only
+    log = "\x1b[2;36m[12:04:11]\x1b[0m \x1b[32mINFO\x1b[0m done \x1b[2mrun.py:7\x1b[0m"
+    time, level, path = (DIMMED + CYAN, False), (GREEN, False), (DIM, False)
+    assert output_lines(log, 120) == [[("[12:04:11]", *time), (" ", None, False), ("INFO", *level), (" done ", None, False), ("run.py:7", *path)]]
+    # each of dim, bold and the color is set and taken away alone
+    steps = "\x1b[1;2;31ma\x1b[22mb\x1b[2mc\x1b[39md\x1b[34me\x1b[me"
+    assert output_lines(steps, 120) == [
+        [("a", DIMMED + RED, True), ("b", RED, False), ("c", DIMMED + RED, False), ("d", DIM, False), ("e", DIMMED + BLUE, False), ("e", None, False)]
+    ]
+    # the cursor is saved and put back with the dim text that it wrote
+    assert output_lines("\x1b[2;31m\x1b7\x1b[0mA\x1b8B", 120) == [[("B", DIMMED + RED, False)]]
 
 
 def test_codes_after_a_color_are_read():

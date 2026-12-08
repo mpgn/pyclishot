@@ -253,6 +253,26 @@ def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors_with_a_dollar
     assert any(close_to(pixel, theme.shade(None), 30) for pixel in command)
 
 
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+def test_a_dim_text_that_has_a_color_keeps_it_and_is_drawn_less_strong(tmp_path, light):
+    theme = THEMES["mac"][bool(light)]
+    cyan, dim = theme.shade(CYAN), {"#39c5cf": "#2a8992", "#1b7c83": "#59a0a5"}[theme.shade(CYAN)]
+    log = tmp_path / "log.ansi"  # as rich writes a log line: the time is dim and cyan, the path is dim only
+    log.write_bytes(b"\x1b[2;36m[12:04:11]\x1b[0m \x1b[36mINFO\x1b[0m done \x1b[2mrun.py:7\x1b[0m\n")
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), *light, "tool", f"@{log}"])
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    assert f'<tspan fill="{dim}">[12:04:11]</tspan>' in svg and f'<tspan fill="{cyan}">INFO</tspan>' in svg
+    assert f'<tspan fill="{theme.shade(DIM)}">run.py:7</tspan>' in svg
+    # at the default scale: the glyphs of the time, ten columns from the left, then the ones of INFO, which are not dim
+    with Image.open(out) as png:
+        rgb = png.convert("RGB")
+    time = [rgb.getpixel((x, y)) for x in range(148, 148 + 168) for y in range(248, 284)]
+    level = [rgb.getpixel((x, y)) for x in range(148 + 185, 148 + 252) for y in range(248, 284)]
+    assert any(close_to(pixel, dim, 8) for pixel in time) and not any(close_to(pixel, cyan, 8) for pixel in time)
+    assert any(close_to(pixel, cyan, 8) for pixel in level)
+
+
 def test_the_theme_by_default_is_mac_and_a_name_is_read_whatever_its_case(tmp_path):
     main(["-o", str(tmp_path / "default.svg"), *GIT])
     main(["-o", str(tmp_path / "mac.svg"), "--theme", "mac", *GIT])
