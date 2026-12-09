@@ -109,15 +109,22 @@ def test_the_terminal_gets_its_mode_back_without_a_wait_that_a_signal_would_end(
 def test_the_terminal_is_left_as_it_was(terminal):
     import termios
 
-    before = termios.tcgetattr(terminal.line)
+    def mode():
+        """The mode of the terminal, without the note that the system keeps there for itself: macOS marks a terminal that
+        goes back to whole lines, until it is read again, so that what was typed meanwhile is read as a line."""
+        attributes = termios.tcgetattr(terminal.line)
+        attributes[3] &= ~getattr(termios, "PENDIN", 0)
+        return attributes
+
+    before = mode()
     assert before[3] & termios.ECHO  # it shows what is typed, which it must not do with its answer
     terminal.tells(DRACULA)
     asked()
-    assert termios.tcgetattr(terminal.line) == before
+    assert mode() == before
     terminal.answer = WHAT_IT_IS
     with pytest.raises(Refused):
         asked()
-    assert termios.tcgetattr(terminal.line) == before
+    assert mode() == before
 
 
 def test_without_a_terminal_there_is_nobody_to_ask(tmp_path, monkeypatch):
