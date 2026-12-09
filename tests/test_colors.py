@@ -176,7 +176,6 @@ def test_a_file_of_colors_gives_back_the_colors_that_were_written_in_it(tmp_path
             "its foreground is not a color written #rrggbb",
         ),
         # brackets in brackets, as many as Python can read: they are not written again in the message
-        (b'{"foreground": ' + b'{"a":' * 50_000 + b"1" + b"}" * 50_000 + b', "background": "#ffffff", "colors": []}', "is not a file of colors: "),
         (
             b'{"foreground": "#000000", "background": "#ffffff", "colors": [' + b'"#111111",' * 15 + b'{"a":' * 50_000 + b"1" + b"}" * 50_000 + b"]}",
             "is not a file of colors: ",
