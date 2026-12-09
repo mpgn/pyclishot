@@ -23,7 +23,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 
 ## Install
 
-With Python 3.10 or later:
+With Python 3.11 or later:
 
 ```bash
 pipx install pyclishot

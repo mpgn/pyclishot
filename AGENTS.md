@@ -19,7 +19,7 @@ Read this before you change the code or open a pull request. It says how the pro
 
 ## Check your change
 
-CI runs these on Linux, macOS and Windows, with Python 3.10 to 3.15. Run them before you push:
+CI runs these on Linux, macOS and Windows, with Python 3.11 to 3.15. Run them before you push:
 
 ```bash
 uv sync
@@ -29,7 +29,8 @@ uv run pytest
 ```
 
 - Lines are up to 160 characters long, and every file ends with a newline. `ruff format` does both.
-- The code must run on Python 3.10: no syntax or library feature that came later.
+- The code must run on Python 3.11: no syntax or library feature that came later.
+- Each Python is supported at its latest release. A defect of an older release that Python has fixed is not worked around here, and gets no test.
 - Windows has no pseudo-terminal, no `termios`, and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py`, `colors.py` and their tests guard what only POSIX has: a test file must still be collected on Windows.
 - The tests set `SHELL=/bin/sh`: write the commands of a test for `sh`.
 
