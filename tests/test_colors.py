@@ -43,8 +43,7 @@ def test_a_color_that_the_terminal_does_not_give_is_none_and_what_is_not_an_answ
     terminal.tells(Colors("#000000", "#ffffff", [None, "#cc0000", None, None, "#0000cc", *[None] * 11]))
     terminal.answer = typed + b"\x1b]4;200;rgb:11/22/33\x07" + terminal.answer  # this terminal has more than 16 colors
     assert asked() == Colors("#000000", "#ffffff", [None, "#cc0000", None, None, "#0000cc", *[None] * 11])
-    # the keys are kept for the first command. Enter comes as the end of a line, or as it was typed with Python 3.12.0 and 3.12.1
-    assert typed_ahead in (b"ls\n", b"ls\r")
+    assert typed_ahead == b"ls\n"  # the keys are kept for the first command: Enter comes as the end of a line
 
 
 def test_a_key_that_sends_an_escape_is_kept_with_the_keys_typed_after_it(terminal):

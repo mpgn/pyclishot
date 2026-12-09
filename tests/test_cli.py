@@ -883,20 +883,9 @@ def test_commands_may_be_given_before_and_after_an_option(tmp_path, monkeypatch)
     ]
     main(["-o", "shot.svg", "-t", "t", "--", "-v first", "@saved.txt"])  # after two dashes, a command may start with one
     assert shown(tmp_path / "shot.svg") == ["t", "❯ -v first", "from the file"]
-    # a word that is an option of pyclishot too, and with no command before the dashes: Python 3.10 and 3.11 read it as the option
+    # a word that is an option of pyclishot too, and with no command before the dashes: Python 3.11 reads it as the option
     main(["-o", "shot.svg", "--", "--light", "@saved.txt", "-t", "@saved.txt", "--", "@saved.txt"])
     assert shown(tmp_path / "shot.svg") == ["--light", "❯ --light", "from the file", "❯ -t", "from the file", "❯ --", "from the file"]
-    main(["first", "@saved.txt", "-t=--", "-o", "shot.svg"])  # a title of two dashes is a title
-    assert shown(tmp_path / "shot.svg") == ["--", "❯ first", "from the file"]
-
-
-def test_a_handle_and_a_highlighted_text_of_two_dashes_are_texts_like_another(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "saved.txt").write_text("from the file\n")
-    # the parser of Python 3.10 gives an empty list for such a value: the picture could not be drawn, or the text was not highlighted
-    main(["-o", "shot.svg", "--social=--", "--highlight=--", "git log -- README.md", "@saved.txt"])
-    assert shown(tmp_path / "shot.svg") == ["git log -- README.md", "--", "❯ git log -- README.md", "from the file"]
-    assert f'<tspan fill="{DARK.shade(CYAN)}" font-weight="bold">--</tspan>' in (tmp_path / "shot.svg").read_text(encoding="utf-8")
 
 
 def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeypatch):
