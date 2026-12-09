@@ -353,7 +353,10 @@ def draw(argv: Sequence[str] | None) -> None:
     parser = build_parser()
     words = sys.argv[1:] if argv is None else list(argv)
     args = parsed(parser, words)
-    args.title = ["--" if title == [] else title for title in args.title]  # the parser of Python 3.10 takes "--" out of the value of an option
+    # The parser of Python 3.10 takes "--" out of the value of an option, and gives an empty list for it: two dashes are a text like another.
+    args.title = ["--" if title == [] else title for title in args.title]
+    args.highlight = ["--" if text == [] else text for text in args.highlight]
+    args.social = "--" if args.social == [] else args.social
     groups: list[list[tuple[str, str | None, str]]] = []  # the blocks of each window
     for number, part in enumerate(per_window(parser, words, args)):
         sources: list[list[tuple[str, str | None]]] = []

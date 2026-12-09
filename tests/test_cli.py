@@ -890,6 +890,15 @@ def test_commands_may_be_given_before_and_after_an_option(tmp_path, monkeypatch)
     assert shown(tmp_path / "shot.svg") == ["--", "❯ first", "from the file"]
 
 
+def test_a_handle_and_a_highlighted_text_of_two_dashes_are_texts_like_another(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    # the parser of Python 3.10 gives an empty list for such a value: the picture could not be drawn, or the text was not highlighted
+    main(["-o", "shot.svg", "--social=--", "--highlight=--", "git log -- README.md", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["git log -- README.md", "--", "❯ git log -- README.md", "from the file"]
+    assert f'<tspan fill="{DARK.shade(CYAN)}" font-weight="bold">--</tspan>' in (tmp_path / "shot.svg").read_text(encoding="utf-8")
+
+
 def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
