@@ -262,7 +262,7 @@ def test_at_a_keyboard_keys_go_to_the_command_and_ctrl_c_stops_it(tmp_path):
         os.write(keyboard, b"\x03")
         screen = read_until(keyboard, b"was stopped by signal 2", screen)
         read_until(keyboard, b"shot.svg", screen)
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
     finally:
         os.close(keyboard)
     assert ">name? bob<" in picture(tmp_path) and ">hello bob<" in picture(tmp_path) and ">end<" not in picture(tmp_path)
@@ -274,7 +274,7 @@ def test_at_a_keyboard_the_command_can_ask_on_its_terminal_and_what_it_leaves_be
     pid, keyboard = at_a_keyboard([*PYCLISHOT, "-o", str(tmp_path / "shot.svg"), command])
     try:
         read_until(keyboard, b"shot.svg")
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
     finally:
         os.close(keyboard)
     assert all(f">{line}<" in picture(tmp_path) for line in ("a terminal to ask on", "now", "late"))
@@ -286,7 +286,7 @@ def test_what_was_typed_before_pyclishot_took_the_keyboard_is_for_the_command(tm
     try:
         os.write(keyboard, b"bob\r")  # pyclishot has not started yet
         read_until(keyboard, b"shot.svg")
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
     finally:
         os.close(keyboard)
     assert "hello bob<" in picture(tmp_path)  # the answer was there before the question: it is shown above it
@@ -301,7 +301,7 @@ def test_what_was_typed_while_the_terminal_was_asked_for_its_colors_is_for_the_c
         screen = read_until(keyboard, QUESTIONS.encode())
         os.write(keyboard, answer)
         read_until(keyboard, b"shot.svg", screen)
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
     finally:
         os.close(keyboard)
     assert "hello bob<" in picture(tmp_path) and 'fill="#282a36"' in picture(tmp_path)  # in the window of that terminal
@@ -333,6 +333,26 @@ def read_until(keyboard, text, screen=b""):
     return screen
 
 
+def ended(pid, keyboard, wait=60):
+    """The exit status of a program that runs in a terminal, once it has ended: what it still shows is read until then.
+
+    On macOS a program cannot end while its terminal holds something that it wrote and that nobody has read: a test
+    that waits for the program without reading, after a Ctrl-C that makes Python write where it was, would wait for ever.
+    """
+    end = time.monotonic() + wait
+    while True:
+        done, status = os.waitpid(pid, os.WNOHANG)
+        if done:
+            return os.waitstatus_to_exitcode(status)
+        assert time.monotonic() < end, "the program did not end"
+        shown = b""
+        if select.select([keyboard], [], [], 0.05)[0]:
+            with contextlib.suppress(OSError):  # Linux: nobody is left at the other end of the terminal
+                shown = os.read(keyboard, 65536)
+        if not shown:
+            time.sleep(0.02)
+
+
 @needs_terminal
 def test_ending_pyclishot_ends_the_command_and_gives_the_keyboard_back(tmp_path):
     import termios
@@ -343,7 +363,7 @@ def test_ending_pyclishot_ends_the_command_and_gives_the_keyboard_back(tmp_path)
         command = int(read_until(keyboard, b"\n").split()[0])
         assert not termios.tcgetattr(keyboard)[3] & termios.ICANON  # the keys go to the command as they are typed
         os.kill(pid, signal.SIGTERM)
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 128 + signal.SIGTERM
+        assert ended(pid, keyboard) == 128 + signal.SIGTERM
         assert termios.tcgetattr(keyboard)[3] == before[3]
     finally:
         os.close(keyboard)
@@ -371,7 +391,7 @@ def test_in_the_background_of_a_terminal_pyclishot_does_not_touch_the_keyboard(t
     pid, keyboard = at_a_keyboard([sys.executable, "-c", script, *PYCLISHOT, "-o", str(tmp_path / "shot.svg"), command])
     try:
         read_until(keyboard, b"shot.svg")
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
     finally:
         os.close(keyboard)
     assert ">answer=<" in picture(tmp_path) and ">no keyboard<" in picture(tmp_path)

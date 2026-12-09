@@ -8,7 +8,7 @@ import sys
 import time
 
 import pytest
-from test_run import at_a_keyboard, needs_terminal, read_until
+from test_run import at_a_keyboard, ended, needs_terminal, read_until
 
 from pyclishot import colors
 from pyclishot.colors import QUESTIONS, Colors, Refused, asked, read, text
@@ -201,15 +201,15 @@ def test_ctrl_z_while_the_terminal_is_asked_does_not_stop_pyclishot_with_the_key
         read_until(keyboard, QUESTIONS.encode())
         os.write(keyboard, b"\x1a")
         assert b"status 1 end" in read_until(keyboard, b" end")  # it went on to the end of its wait, and no color came
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0
+        assert ended(pid, keyboard) == 0
         assert termios.tcgetattr(keyboard)[3] == before[3]
     finally:
         os.close(keyboard)
 
 
 @needs_terminal
-@pytest.mark.parametrize("ended", ["SIGTERM", "SIGHUP", "SIGQUIT", "Ctrl-C"])  # by their names: Windows lacks some of these signals
-def test_ending_pyclishot_while_the_terminal_is_asked_gives_it_its_mode_back(ended):
+@pytest.mark.parametrize("by", ["SIGTERM", "SIGHUP", "SIGQUIT", "Ctrl-C"])  # by their names: Windows lacks some of these signals
+def test_ending_pyclishot_while_the_terminal_is_asked_gives_it_its_mode_back(by):
     import termios
 
     pid, keyboard = at_a_keyboard([sys.executable, "-c", "from pyclishot.colors import asked\nasked(60)"])
@@ -218,12 +218,12 @@ def test_ending_pyclishot_while_the_terminal_is_asked_gives_it_its_mode_back(end
         assert before[3] & termios.ECHO and before[3] & termios.ICANON
         read_until(keyboard, QUESTIONS.encode())  # this terminal answers nothing: pyclishot waits
         assert not termios.tcgetattr(keyboard)[3] & (termios.ECHO | termios.ICANON)
-        if ended == "Ctrl-C":
+        if by == "Ctrl-C":
             os.write(keyboard, b"\x03")
         else:
-            os.kill(pid, getattr(signal, ended))
-        # Python ends by the signal itself when Ctrl-C is caught by nothing, as it is in this short program
-        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == (-signal.SIGINT if ended == "Ctrl-C" else 128 + getattr(signal, ended))
+            os.kill(pid, getattr(signal, by))
+        # Python ends by the signal itself when Ctrl-C is caught by nothing, as it is in this short program: it writes where it was first
+        assert ended(pid, keyboard) == (-signal.SIGINT if by == "Ctrl-C" else 128 + getattr(signal, by))
         assert termios.tcgetattr(keyboard)[3] == before[3]
     finally:
         os.close(keyboard)
