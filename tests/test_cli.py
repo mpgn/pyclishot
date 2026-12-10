@@ -55,8 +55,8 @@ SYSTEM_FONTS = (
 PYTHON = f'"{sys.executable}"'
 LEAVE_A_TRACE = f"{PYTHON} -c \"open('ran', 'w')\""  # a command that creates the file "ran"
 WIDE = ["--cols", "1000"]  # a terminal where a command stays on one line, however long the path of Python is
-A_DATE = "33701232817"  # December 13, 3037 at 13:33:37 in UTC, in seconds since 1970: what SOURCE_DATE_EPOCH takes, after the last date that Windows reads
-EXEGOL_PROMPT = "[Dec 13, 3037 - 13:33:37 (UTC)] exegol-pentest workspace # "  # the prompt of the theme exegol at that date
+A_DATE = "43168340017"  # December 13, 3337 at 13:33:37 in UTC, in seconds since 1970: what SOURCE_DATE_EPOCH takes, after the last date that Windows reads
+EXEGOL_PROMPT = "[Dec 13, 3337 - 13:33:37 (UTC)] exegol-pentest workspace # "  # the prompt of the theme exegol at that date
 
 
 def close_to(pixel, color, tolerance=12):
@@ -491,7 +491,7 @@ def test_the_exegol_theme_draws_the_prompt_of_exegol_in_the_window_of_a_mac_with
     # the title that its shell gives a terminal, then its prompt: the date and the time, the container, the folder
     assert shown(out.with_suffix(".svg"))[:2] == ["root@exegol-pentest:/workspace", EXEGOL_PROMPT + COMMAND]
     bold = ' font-weight="bold"'
-    parts = [("Dec 13, 3037 - 13:33:37 (UTC)", RED, ""), (" exegol-pentest ", PURPLE, bold), ("workspace #", BLUE, bold), ("git", GREEN, "")]
+    parts = [("Dec 13, 3337 - 13:33:37 (UTC)", RED, ""), (" exegol-pentest ", PURPLE, bold), ("workspace #", BLUE, bold), ("git", GREEN, "")]
     assert all(f'<tspan fill="{theme.shade(color)}"{weight}>{text}</tspan>' in svg for text, color, weight in parts)
     assert f'<tspan fill="{theme.shade(None)}"> log --oneline --graph -8</tspan>' in svg  # zsh gives no color to an option there
     with Image.open(out) as png:
