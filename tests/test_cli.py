@@ -23,7 +23,6 @@ from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, L
 EXAMPLES = Path(__file__).parent.parent / "examples"
 GIT_OUTPUT = f"@{EXAMPLES / 'git/git.ansi'}"
 GIT = ["git log --oneline --graph -8", GIT_OUTPUT]
-NXC = ["nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam", f"@{EXAMPLES / 'nxc/nxc.ansi'}"]  # a NetExec SMB SAM dump, made-up hosts and hashes
 DOCKER = [
     "-t", "docker - ghcr.io/pennyw0rth/netexec:latest", "--highlight", "ghcr.io/pennyw0rth/netexec",
     "docker pull ghcr.io/pennyw0rth/netexec", f"@{EXAMPLES / 'docker/pull.txt'}",
@@ -83,10 +82,9 @@ def shown(svg_path):
         ("git/git-solarized-light", ["--theme", "solarized", "--light", *GIT]),
         ("git/git-colors", ["--colors", str(DRACULA), *GIT]),
         ("git/git-kali", ["--theme", "kali", *GIT]),
+        ("git/git-exegol", ["--theme", "exegol", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
-        ("nxc/nxc-exegol", ["--theme", "exegol", *NXC]),
-        ("nxc/nxc-exegol-light", ["--theme", "exegol", "--light", *NXC]),
         ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),

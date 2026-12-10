@@ -29,9 +29,8 @@ pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8" @git.ansi
 pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8" @git.ansi
 
-# nxc in the shell of Exegol: the prompt writes when the command was run, and SOURCE_DATE_EPOCH gives the date of the picture
-SOURCE_DATE_EPOCH=43168340017 pyclishot -o nxc-exegol.png --theme exegol "nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam" @nxc.ansi
-SOURCE_DATE_EPOCH=43168340017 pyclishot -o nxc-exegol-light.png --theme exegol --light "nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam" @nxc.ansi
+# git in the shell of Exegol: its prompt writes when the command was run, and SOURCE_DATE_EPOCH gives the date of the picture
+SOURCE_DATE_EPOCH=43168340017 pyclishot -o git-exegol.png --theme exegol "git log --oneline --graph -8" @git.ansi
 
 # unicode: its emoji and its Asian characters are drawn with fonts of your system
 pyclishot -o unicode.png -t "Unicode support - emoji, accents, 日本語, 한국어" "./build-docs.sh" @docs.ansi

@@ -141,7 +141,7 @@ pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8"
 pyclishot -o git-dracula.png --theme dracula "git log --oneline --graph -8"
 pyclishot -o git-solarized-light.png --theme solarized --light "git log --oneline --graph -8"
 pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
-pyclishot -o nxc-exegol.png --theme exegol "nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam"
+pyclishot -o git-exegol.png --theme exegol "git log --oneline --graph -8"
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8"
 pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 ```
@@ -155,8 +155,8 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
        width="70%" alt="The same output drawn by pyclishot in the colors of Solarized Light: a cream window, gray-blue text, mustard hashes">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-kali.png"
        width="70%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/nxc/nxc-exegol.png"
-       width="70%" alt="A NetExec SMB session drawn by pyclishot in the shell of Exegol: the date and the time in red between brackets, then exegol-pentest and the folder, then the SAM hashes it dumped">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-exegol.png"
+       width="70%" alt="The same output drawn by pyclishot after the prompt of Exegol: the date and the time in red between brackets, then exegol-pentest and the folder">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-powershell.png"
        width="70%" alt="The same output drawn by pyclishot in a black PowerShell window, after the PS prompt">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-bash.png"
