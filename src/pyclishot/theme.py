@@ -20,6 +20,9 @@ BUTTONS = ("#f85149", "#e3b341", "#56d364")  # the three dots of the title bar
 NAME, OPTION, NUMBER, QUOTED, JOINT = "name", "option", "number", "quoted", "joint"
 Written = tuple[str | None, bool]  # how a text is written: its color (None: the default foreground), and whether it is bold
 
+# In a prompt, the place of the date and of the time at which the command was run, for a shell that writes them there.
+WHEN = "{when}"
+
 # A program can make a text dim and give it a color. The screen then puts DIMMED before the name of the color, and each theme draws
 # the color nearer to the one of its window: FADE of the way there, or less far, so that the text keeps a contrast of READABLE with the window.
 DIMMED = "dim "
@@ -99,7 +102,8 @@ class Style:
     centered: bool = False  # the title is in the middle of the bar, and not at its left end
     bold_title: bool = False
     title: str | None = None  # of a window that is given no title: None is the first command
-    prompt: tuple[tuple[tuple[str, str | None, bool], ...], ...] = ((("❯ ", GREEN, True),),)  # its lines: a command is typed after the last one
+    # The lines of the prompt: a command is typed after the last one. A part that is WHEN is where the prompt writes the date and the time.
+    prompt: tuple[tuple[tuple[str, str | None, bool], ...], ...] = ((("❯ ", GREEN, True),),)
     plain: Written = (WHITE, True)  # how a command is written
     typed: tuple[tuple[str, Written], ...] = ()  # the parts of a command that are written in another way, and how
 
@@ -200,6 +204,32 @@ KALI_LIGHT = replace(
     separator="#dcdfe5",
     brightest=0.183,
 )  # fmt: skip
+
+# Exegol: the prompt of its zsh in the window of a Mac, since Exegol runs in the terminal of any system and has no window of its own.
+# The prompt writes when the command was run, then the name of the container and the folder, as root sees them in the folder where
+# Exegol starts. zsh colors the name of a program and a text in quotes there, and leaves the options as they are. The canvas and
+# the glow have the violet of the documentation of Exegol, dark and light.
+EXEGOL = replace(
+    DARK,
+    canvas=("#0a0415", "#16092e"),
+    shadow="#9275fa",
+    style=Style(
+        title="root@exegol-pentest:/workspace",
+        prompt=(
+            (
+                ("[", None, False),
+                (WHEN, RED, False),
+                ("]", None, False),
+                (" exegol-pentest ", PURPLE, True),
+                ("workspace #", BLUE, True),
+                (" ", None, False),
+            ),
+        ),
+        plain=(None, False),
+        typed=((NAME, (GREEN, False)), (QUOTED, (YELLOW, False))),
+    ),
+)
+EXEGOL_LIGHT = replace(LIGHT, canvas=("#f9fcff", "#efe7ff"), shadow="#9275fa", style=EXEGOL.style)
 
 # PowerShell in Windows Terminal: the Campbell color scheme on black, One Half Light on white, and the colors of PSReadLine
 POWERSHELL = Theme(
@@ -421,6 +451,7 @@ THEMES = {
     "dracula": (DRACULA, DRACULA_LIGHT),
     "solarized": (SOLARIZED, SOLARIZED_LIGHT),
     "kali": (KALI, KALI_LIGHT),
+    "exegol": (EXEGOL, EXEGOL_LIGHT),
     "powershell": (POWERSHELL, POWERSHELL_LIGHT),
     "bash": (BASH, BASH_LIGHT),
 }  # name: dark window, light window

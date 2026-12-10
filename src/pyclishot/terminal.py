@@ -2,11 +2,12 @@
 
 import re
 from collections.abc import Iterable, Sequence
+from datetime import datetime
 from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, Style, Theme, contrast, dimmed
+from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, WHEN, Style, Theme, contrast, dimmed
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -34,6 +35,10 @@ PULL_OR_PUSH = re.compile(r"Pulling from |The push refers to ")  # the line that
 URL = re.compile(r"https?://\S+")
 HANDLE = re.compile(r"(?<!\w)@\w+")  # not the @ of an e-mail address or of user@host
 LINKS = ((URL, BLUE), (HANDLE, PURPLE))  # what gets a color in a text that has none
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # as a prompt writes them, in any language of the system
+ZONE = re.compile(r"[A-Za-z]{3,6}|[+-]\d\d(?:\d\d)?")  # the name of a time zone on a Unix system: CET, UTC, or +03 and +0545 for one that has no name
+# A command, what it showed, and when it was run: a block that does not tell when was run now.
+Block = tuple[str, str] | tuple[str, str, datetime]
 # what a command is made of, as far as a shell colors it while it is typed
 TYPED = re.compile(
     r"""(?P<space>\s+)|(?P<quoted>'[^']*'?|"(?:[^"\\]|\\.)*"?)"""
@@ -555,8 +560,31 @@ def typed(command: str) -> list[tuple[str, str | None]]:
     return parts
 
 
-def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DARK.style) -> Line:
-    """The last line of the prompt of `style`, then the command as that terminal shows it, with each of the texts to highlight in cyan."""
+def dated(when: datetime) -> str:
+    """The date and the time of `when` as the prompt of a shell writes them, with the name of the time zone: Dec 10, 2026 - 09:26:28 (CET).
+
+    A time that has no zone is one of this machine. Windows has long names only for its time zones: there the zone is written as
+    its distance from UTC, +01, as a Unix system writes a zone that has no name.
+    """
+    if when.utcoffset() is None:
+        when = when.astimezone()
+    zone = when.tzname() or ""
+    if not ZONE.fullmatch(zone):
+        minutes = round(when.utcoffset().total_seconds() / 60)
+        zone = "{}{:02d}{}".format("-" if minutes < 0 else "+", abs(minutes) // 60, f"{abs(minutes) % 60:02d}" if minutes % 60 else "")
+    return f"{MONTHS[when.month - 1]} {when.day:02d}, {when.year} - {when.hour:02d}:{when.minute:02d}:{when.second:02d} ({zone})"
+
+
+def stamped(line: Iterable[tuple[str, str | None, bool]], when: datetime | None) -> Line:
+    """A line of a prompt, with the date and the time of `when` where the prompt writes them: the ones of now when `when` is None."""
+    return [(dated(when or datetime.now().astimezone()) if text == WHEN else text, color, bold) for text, color, bold in line]
+
+
+def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DARK.style, when: datetime | None = None) -> Line:
+    """The last line of the prompt of `style`, then the command as that terminal shows it, with each of the texts to highlight in cyan.
+
+    A prompt that writes the date and the time writes the ones of `when`, at which the command was run.
+    """
     pieces = [(command, False)]  # the command cut where a highlight starts and where it ends
     for highlight in filter(None, highlights):
         pieces = [(x, hit or x == highlight) for text, hit in pieces for x in re.split(f"({re.escape(highlight)})", text) if x]
@@ -576,17 +604,17 @@ def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DAR
             else:
                 parts.append((char, *look))
             at += 1
-    return [*style.prompt[-1], *parts]
+    return [*stamped(style.prompt[-1], when), *parts]
 
 
-def prompt_rows(command: str, highlights: Sequence[str], cols: int, style: Style) -> tuple[list[Line], bool]:
+def prompt_rows(command: str, highlights: Sequence[str], cols: int, style: Style, when: datetime | None = None) -> tuple[list[Line], bool]:
     """The lines of the prompt of `style` as a terminal `cols` columns wide shows them, and whether one of them had no room there.
 
-    A command that has no room goes on at the start of the next line.
+    A command that has no room goes on at the start of the next line. `when` is what `prompt_line` takes.
     """
     lines: list[Line] = []
     cut = False
-    for line in (*style.prompt[:-1], prompt_line(command, highlights, style)):
+    for line in (*(stamped(line, when) for line in style.prompt[:-1]), prompt_line(command, highlights, style, when)):
         screen = Screen(cols)
         for text, color, bold in line:
             screen.color, screen.bold = color, bold
@@ -623,7 +651,7 @@ def ends_only(lines: list[Line], head: int | None, tail: int | None) -> list[Lin
 
 
 def window(
-    blocks: Iterable[tuple[str, str]],
+    blocks: Iterable[Block],
     highlights: Sequence[str] = (),
     cols: int = 120,
     head: int | None = None,
@@ -632,6 +660,9 @@ def window(
     theme: Theme = DARK,
 ) -> list[Line]:
     """All the lines of the window: for each (command, raw output) block the prompt with the command, then the output.
+
+    A block may tell, as a third value, when its command was run: a prompt that writes the date and the time writes these ones,
+    and the ones of now for a block that does not tell.
 
     With `head` or `tail`, only that many lines of the start or of the end of each output are shown. The terminal is `cols`
     columns wide, and a longer line goes on at the start of the next one. With `widest`, such a line is kept whole instead,
@@ -645,7 +676,7 @@ def window(
 
 
 def windows(
-    groups: Iterable[Iterable[tuple[str, str]]],
+    groups: Iterable[Iterable[Block]],
     highlights: Sequence[str] = (),
     cols: int = 120,
     head: int | None = None,
@@ -665,23 +696,24 @@ def windows(
     palette = theme.palette or ANSI
     # the blue and the purple of each theme can be read on its window: the ones of a terminal are what they are
     links = [link for link in LINKS if contrast(theme.shade(link[1]), theme.window) >= READABLE]
+    now = datetime.now().astimezone()  # one time for all the blocks that do not tell when their command was run
     drawn = [
         [
-            (command, *prompt_rows(command, highlights, room, theme.style), ends_only(output_lines(raw, cols, widest, palette, links), head, tail))
-            for command, raw in blocks
+            (command, when, *prompt_rows(command, highlights, room, theme.style, when), ends_only(output_lines(raw, cols, widest, palette, links), head, tail))
+            for command, raw, when in ((*block, now)[:3] for block in blocks)
         ]
         for blocks in groups
     ]
     # the width of the windows without the commands that have no room: these are then cut at that width, not at the widest one
-    whole = [line for group in drawn for _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
+    whole = [line for group in drawn for _, _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
     needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])
     pictured: list[list[Line]] = []
     for group in drawn:
         lines: list[Line] = []
-        for command, prompt, cut, output in group:
+        for command, when, prompt, cut, output in group:
             if lines:
                 lines.append([])
-            lines += prompt_rows(command, highlights, needed, theme.style)[0] if cut and needed < room else prompt
+            lines += prompt_rows(command, highlights, needed, theme.style, when)[0] if cut and needed < room else prompt
             lines += output
         pictured.append(lines)
     return pictured

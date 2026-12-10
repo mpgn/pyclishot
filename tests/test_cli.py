@@ -8,6 +8,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import UTC, datetime
 from html import unescape
 from pathlib import Path
 
@@ -17,11 +18,12 @@ from PIL import Image, ImageChops, ImageStat
 from pyclishot import __version__, cli
 from pyclishot.cli import main
 from pyclishot.colors import QUESTIONS, Colors
-from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, LIGHT, MUTED, THEMES, WHITE, YELLOW, recolored
+from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, LIGHT, MUTED, PURPLE, RED, THEMES, WHITE, YELLOW, recolored
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 GIT_OUTPUT = f"@{EXAMPLES / 'git/git.ansi'}"
 GIT = ["git log --oneline --graph -8", GIT_OUTPUT]
+NXC = ["nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam", f"@{EXAMPLES / 'nxc/nxc.ansi'}"]  # a NetExec SMB SAM dump, made-up hosts and hashes
 DOCKER = [
     "-t", "docker - ghcr.io/pennyw0rth/netexec:latest", "--highlight", "ghcr.io/pennyw0rth/netexec",
     "docker pull ghcr.io/pennyw0rth/netexec", f"@{EXAMPLES / 'docker/pull.txt'}",
@@ -53,6 +55,8 @@ SYSTEM_FONTS = (
 PYTHON = f'"{sys.executable}"'
 LEAVE_A_TRACE = f"{PYTHON} -c \"open('ran', 'w')\""  # a command that creates the file "ran"
 WIDE = ["--cols", "1000"]  # a terminal where a command stays on one line, however long the path of Python is
+A_DATE = "33701232817"  # December 13, 3037 at 13:33:37 in UTC, in seconds since 1970: what SOURCE_DATE_EPOCH takes, after the last date that Windows reads
+EXEGOL_PROMPT = "[Dec 13, 3037 - 13:33:37 (UTC)] exegol-pentest workspace # "  # the prompt of the theme exegol at that date
 
 
 def close_to(pixel, color, tolerance=12):
@@ -81,6 +85,8 @@ def shown(svg_path):
         ("git/git-kali", ["--theme", "kali", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
+        ("nxc/nxc-exegol", ["--theme", "exegol", *NXC]),
+        ("nxc/nxc-exegol-light", ["--theme", "exegol", "--light", *NXC]),
         ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
@@ -89,7 +95,8 @@ def shown(svg_path):
         ("unicode/unicode-light", ["--light", *UNICODE]),
     ],
 )
-def test_examples_are_reproduced(tmp_path, capsys, name, args):
+def test_examples_are_reproduced(tmp_path, monkeypatch, capsys, name, args):
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", A_DATE)  # the prompt of exegol writes when the command was run: the example was drawn with this date
     out = tmp_path / "shot.png"
     main(["-o", str(out), *args])
     assert out.with_suffix(".svg").read_bytes() == (EXAMPLES / f"{name}.svg").read_bytes()
@@ -472,6 +479,82 @@ def test_the_themes_of_a_color_scheme_draw_the_window_of_a_mac_in_the_colors_of_
     assert f'font-size="12.5" fill="{theme.shade(MUTED)}">{COMMAND}</text>' in svg and (theme.shade(MUTED) == theme.shade(None)) == (name == "solarized")
     title = [rgb.getpixel((x, y)) for x in range(268, 690) for y in range(106, 142)]
     assert any(close_to(pixel, theme.shade(MUTED), 8) for pixel in title)
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+def test_the_exegol_theme_draws_the_prompt_of_exegol_in_the_window_of_a_mac_with_violet_around_it(tmp_path, monkeypatch, light):
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", A_DATE)
+    theme, mac = THEMES["exegol"][bool(light)], THEMES["mac"][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", "exegol", *light, *GIT])
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    # the title that its shell gives a terminal, then its prompt: the date and the time, the container, the folder
+    assert shown(out.with_suffix(".svg"))[:2] == ["root@exegol-pentest:/workspace", EXEGOL_PROMPT + COMMAND]
+    bold = ' font-weight="bold"'
+    parts = [("Dec 13, 3037 - 13:33:37 (UTC)", RED, ""), (" exegol-pentest ", PURPLE, bold), ("workspace #", BLUE, bold), ("git", GREEN, "")]
+    assert all(f'<tspan fill="{theme.shade(color)}"{weight}>{text}</tspan>' in svg for text, color, weight in parts)
+    assert f'<tspan fill="{theme.shade(None)}"> log --oneline --graph -8</tspan>' in svg  # zsh gives no color to an option there
+    with Image.open(out) as png:
+        assert png.size == (1762, 808)  # at the default scale: 7 columns wider than the default window, for the prompt and the command
+        rgb = png.convert("RGB")
+    # the window of a Mac in its colors, with its three dots, on a canvas of another color
+    assert close_to(rgb.getpixel((2, 2)), theme.canvas[0]) and theme.canvas != mac.canvas
+    assert close_to(rgb.getpixel((1400, 668)), theme.window, 4) and theme.window == mac.window
+    assert [close_to(rgb.getpixel((132 + 40 * i, 122)), color, 4) for i, color in enumerate(theme.buttons)] == [True] * 3
+
+    def drawn(first, last):
+        """The pixels of the first line, from a column to another one: a column is 16.856 pixels wide, and the first one starts at 148."""
+        return [rgb.getpixel((x, y)) for x in range(round(148 + 16.856 * first), round(148 + 16.856 * last)) for y in range(204, 240)]
+
+    # the glyphs: each part of the prompt has its color, and no other one of them
+    colors = {RED: drawn(1, 30), PURPLE: drawn(32, 46), BLUE: drawn(47, 58), GREEN: drawn(59, 62)}  # the date, the container, the folder, git
+    for color, pixels in colors.items():
+        assert any(close_to(pixel, theme.shade(color), 30) for pixel in pixels)
+        assert not any(close_to(pixel, theme.shade(other), 30) for pixel in pixels for other in colors if other != color)
+
+
+def test_the_prompt_of_exegol_writes_the_time_of_this_machine_unless_the_environment_gives_a_date(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    for none in (None, ""):  # no variable, or an empty one
+        monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False) if none is None else monkeypatch.setenv("SOURCE_DATE_EPOCH", none)
+        before = datetime.now().replace(microsecond=0)
+        main(["-o", "shot.svg", "--theme", "exegol", *GIT])
+        written = re.fullmatch(
+            r"\[(.+) \(([A-Za-z]{3,6}|[+-]\d\d(?:\d\d)?)\)\] exegol-pentest workspace # " + re.escape(COMMAND), shown(tmp_path / "shot.svg")[1]
+        )
+        assert before <= datetime.strptime(written[1], "%b %d, %Y - %H:%M:%S") <= datetime.now()
+        assert sys.platform == "win32" or written[2] == time.strftime("%Z")  # the short name of its time zone, which Windows does not have
+    # a date in the environment, in seconds since 1970: the prompt has that one, in UTC, and the picture is the same each time
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", A_DATE)
+    main(["-o", "fixed.svg", "--theme", "exegol", *GIT])
+    main(["-o", "again.svg", "--theme", "exegol", *GIT])
+    assert shown(tmp_path / "fixed.svg")[1] == EXEGOL_PROMPT + COMMAND
+    assert (tmp_path / "fixed.svg").read_bytes() == (tmp_path / "again.svg").read_bytes() != (tmp_path / "shot.svg").read_bytes()
+
+
+def test_in_the_prompt_of_exegol_each_command_has_the_time_at_which_it_started(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    clock = (datetime(2026, 12, 10, 9, minute, tzinfo=UTC) for minute in range(60))  # a minute goes by each time it is read
+    order = []
+    record = cli.record
+    monkeypatch.setattr(cli, "now", lambda: order.append("clock") or next(clock))
+    monkeypatch.setattr(cli, "record", lambda command, cols: order.append("command") or record(command, cols))
+    main(["-o", "shot.svg", "--theme", "exegol", *WIDE, LEAVE_A_TRACE, "second", "@saved.txt", LEAVE_A_TRACE])
+    prompts = [line for line in shown(tmp_path / "shot.svg") if line.startswith("[")]
+    assert [prompt[:31] for prompt in prompts] == [f"[Dec 10, 2026 - 09:0{minute}:00 (UTC)]" for minute in (1, 2, 3)]
+    # the clock is read once before anything runs, then before each command runs, or when a saved output stands for it
+    assert order == ["clock", "clock", "command", "clock", "clock", "command"] and (tmp_path / "ran").exists()
+
+
+@pytest.mark.parametrize("given", ["yesterday", "1e9", "2026-12-10", "253402300800", "99999999999999999999"])  # the fourth one is the year 10000
+def test_a_date_of_the_environment_that_cannot_be_read_is_refused_before_a_command_runs(tmp_path, monkeypatch, given):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", given)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--theme", "exegol", "--colors", str(DRACULA), "--save-colors", "kept.json", LEAVE_A_TRACE])
+    assert str(exit_info.value) == f"pyclishot: error: SOURCE_DATE_EPOCH is not a date, in seconds since 1970: {given!r}"
+    assert not any((tmp_path / name).exists() for name in ("ran", "shot.svg", "kept.json"))  # nothing ran, and no file was written
 
 
 @pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])

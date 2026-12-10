@@ -2,6 +2,7 @@
 
 import colorsys
 import re
+from dataclasses import replace
 from xml.dom import minidom
 
 import pytest
@@ -294,7 +295,7 @@ def test_a_dim_color_of_a_theme_is_nearer_to_the_window_than_the_color_and_can_s
 
 
 def test_each_theme_has_a_dark_window_and_a_light_one_that_differ_by_their_colors_only():
-    assert list(THEMES) == ["mac", "mac-brown", "dracula", "solarized", "kali", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
+    assert list(THEMES) == ["mac", "mac-brown", "dracula", "solarized", "kali", "exegol", "powershell", "bash"] and THEMES["mac"] == (DARK, LIGHT)
     for name, (dark, light) in THEMES.items():
         assert name == "solarized" or contrast("#ffffff", light.window) < 1.05  # a light window is white, or nearly: the cream of Solarized is the least white
         assert luminance(*parts(dark.window)) < 0.05 and luminance(*parts(light.window)) > 0.9
@@ -415,6 +416,19 @@ def test_the_brown_theme_draws_the_window_of_a_mac_in_other_colors():
         # the title bar has the color of the window, and no line shows under it
         assert theme.title_bar == theme.separator == theme.window != mac.window
         assert f'<tspan fill="{theme.shade(GREEN)}" font-weight="bold">$ </tspan><tspan fill="{theme.shade(FG)}" font-weight="bold">ls</tspan>' in svg
+
+
+def test_exegol_draws_the_window_of_a_mac_with_the_violet_of_exegol_around_it():
+    lines = [[("# ", BLUE, True), ("ls", GREEN, False)], [("plain ", None, False), ("red", RED, False)]]
+    for mac, theme in zip(THEMES["mac"], THEMES["exegol"], strict=True):
+        svg, default = build_svg(lines, "git - log", theme=theme)[0], build_svg(lines, "git - log", theme=mac)[0]
+        # the same window in the same colors: only the canvas behind it and the glow around it are others
+        assert replace(theme, canvas=mac.canvas, shadow=mac.shadow, style=mac.style) == mac and theme.canvas != mac.canvas and theme.shadow != mac.shadow
+        differ = [ours for ours, theirs in zip(svg.split("\n"), default.split("\n"), strict=True) if ours != theirs]
+        assert len(differ) == 2 and f'stop-color="{theme.canvas[0]}"' in differ[0] and f'stroke="{theme.shadow}"' in differ[1]
+        # the glow is violet, and so is the canvas where it is the least like the window: nearly black behind the dark one, nearly white behind the light one
+        assert all(0.7 < colorsys.rgb_to_hls(*parts(color))[0] < 0.75 for color in (theme.shadow, theme.canvas[1]))
+        assert contrast(theme.canvas[0], theme.window) < 1.1 and contrast(theme.canvas[1], theme.window) < 1.25
 
 
 def numbers(element):

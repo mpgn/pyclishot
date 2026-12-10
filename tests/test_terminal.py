@@ -1,11 +1,14 @@
 """From a raw capture to the lines shown in the window."""
 
 import random
+import sys
+import time
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from pyclishot.terminal import ROWS, Screen, output_lines, prompt_line, typed, window, windows
+from pyclishot.terminal import ROWS, Screen, dated, output_lines, prompt_line, typed, window, windows
 from pyclishot.theme import (
     BASH,
     BLUE,
@@ -13,6 +16,7 @@ from pyclishot.theme import (
     DARK,
     DIM,
     DIMMED,
+    EXEGOL,
     FG,
     GREEN,
     JOINT,
@@ -34,6 +38,8 @@ from pyclishot.theme import (
 CAPTURES = Path(__file__).parent / "captures"
 ACUTE = "\N{COMBINING ACUTE ACCENT}"
 ZHONG, WEN, FACE = "\N{CJK UNIFIED IDEOGRAPH-4E2D}", "\N{CJK UNIFIED IDEOGRAPH-6587}", "\N{GRINNING FACE}"  # wide characters
+CET = timezone(timedelta(hours=1), "CET")
+MORNING = datetime(2026, 12, 10, 9, 26, 28, tzinfo=CET)  # when a command was run
 
 
 def plain(raw, cols=120):
@@ -610,6 +616,11 @@ def test_a_command_has_the_colors_that_the_terminal_of_the_theme_gives_it_while_
     assert prompt_line(command) == prompt_line(command, style=DARK.style) == [("❯ ", GREEN, True), (command, WHITE, True)]
     # the brown window of a Mac: the prompt of a plain shell, and the command in bold, in the color of the text
     assert prompt_line(command, style=MAC_BROWN.style) == [("$ ", GREEN, True), (command, None, True)]
+    # Exegol: the names of the programs in green and the text in quotes in yellow; its zsh leaves the options and the rest as they are
+    assert prompt_line(command, style=EXEGOL.style, when=MORNING)[6:] == [
+        ("sudo", GREEN, False), space, ("nxc", GREEN, False), (" smb 10.0.0.1 -u ", None, False), ("'admin'", YELLOW, False),
+        (" -8 2>&1 | ", None, False), ("tee", GREEN, False), (" 3", None, False),
+    ]  # fmt: skip
 
 
 def test_a_highlight_is_shown_over_the_colors_of_a_command():
@@ -637,6 +648,66 @@ def test_the_prompt_of_the_theme_comes_before_each_command():
         [("┌──(", GREEN, False), ("kali㉿kali", BLUE, True), (")-[", GREEN, False), ("~", None, True), ("]", GREEN, False)],
         [("└─", GREEN, False), ("$", BLUE, True), (" ", None, False), ("git", GREEN, False), (" ", None, False), ("log", CYAN, False)],
     ]
+
+
+def test_the_prompt_of_exegol_writes_when_each_command_was_run():
+    later = MORNING + timedelta(minutes=4, seconds=34)
+    prompt = [("]", None, False), (" exegol-pentest ", PURPLE, True), ("workspace #", BLUE, True), (" ", None, False)]
+    assert window([("nxc smb 10.0.0.1 -u 'admin'", "ok\n", MORNING), ("id", "", later)], ["smb"], theme=EXEGOL) == [
+        [("[", None, False), ("Dec 10, 2026 - 09:26:28 (CET)", RED, False), *prompt]
+        + [("nxc", GREEN, False), (" ", None, False), ("smb", CYAN, False), (" 10.0.0.1 -u ", None, False), ("'admin'", YELLOW, False)],
+        [("ok", None, False)],
+        [],
+        [("[", None, False), ("Dec 10, 2026 - 09:31:02 (CET)", RED, False), *prompt, ("id", GREEN, False)],
+    ]
+
+    def shown(blocks, **options):
+        return ["".join(text for text, _, _ in line) for line in window(blocks, theme=EXEGOL, **options)]
+
+    # a long command goes on at the start of the next line, after this prompt too
+    start = "[Dec 10, 2026 - 09:26:28 (CET)] exegol-pentest workspace # echo "
+    assert shown([("echo " + "x" * 60, "short\n", MORNING)], cols=70) == [start + "x" * 6, "x" * 54, "short"]
+    # and where the window could have been wider for it, but is not: the prompt is written again for that width, with the same time
+    assert shown([("echo " + "x" * 60, "short\n", MORNING)], cols=80, widest=100) == [start + "x" * 16, "x" * 44, "short"]
+    # a block that does not tell when its command was run was run now, by the clock of this machine
+    before = datetime.now().replace(microsecond=0)
+    written = shown([("id", "")])[0]
+    assert written.endswith("] exegol-pentest workspace # id")
+    assert before <= datetime.strptime(written[1 : written.index(" (")], "%b %d, %Y - %H:%M:%S") <= datetime.now()
+    # the prompt of another theme writes no time: the picture is the same whenever the command was run
+    assert window([("ls", "a\n", MORNING)], theme=KALI) == window([("ls", "a\n")], theme=KALI)
+
+
+def test_the_date_of_a_prompt_is_written_as_a_shell_writes_it_with_the_short_name_of_the_time_zone():
+    assert dated(MORNING) == "Dec 10, 2026 - 09:26:28 (CET)"
+    assert dated(datetime(2027, 1, 5, 0, 0, 7, tzinfo=UTC)) == "Jan 05, 2027 - 00:00:07 (UTC)"  # two digits for the day and for the hours
+    months = [dated(datetime(2026, month, 1, tzinfo=UTC))[:3] for month in range(1, 13)]
+    assert months == ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]  # in English, whatever the language of the system
+
+    def zone(hours, name=None):
+        return dated(datetime(2027, 1, 5, tzinfo=timezone(timedelta(hours=hours), *([name] if name else []))))[len("Jan 05, 2027 - 00:00:00 ") :]
+
+    # the names that a Unix system gives: letters, or the distance from UTC for a zone that has no name
+    assert [zone(9.5, "ACST"), zone(10, "ChST"), zone(3, "+03"), zone(5.75, "+0545")] == ["(ACST)", "(ChST)", "(+03)", "(+0545)"]
+    # Windows gives a long name, in its language: the zone is then written as that distance
+    assert [zone(1, "Romance Standard Time"), zone(-3.5, "Terre-Neuve (heure d’été)"), zone(-5)] == ["(+01)", "(-0330)", "(-05)"]
+    assert zone(0, "Coordinated Universal Time") == "(+00)"
+    # a time that has no zone is one of this machine
+    local = dated(datetime(2026, 12, 10, 9, 26, 28))
+    assert local.startswith("Dec 10, 2026 - 09:26:28 (") and local == dated(datetime(2026, 12, 10, 9, 26, 28).astimezone())
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does not read its time zone from the environment")
+@pytest.mark.parametrize(("zone", "written"), [("CET-1CEST", "(CET)"), ("<+0545>-5:45", "(+0545)"), ("UTC0", "(UTC)")])
+def test_the_time_of_this_machine_has_the_name_of_its_time_zone(monkeypatch, zone, written):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        assert dated(datetime(2026, 12, 10, 9, 26, 28)) == f"Dec 10, 2026 - 09:26:28 {written}"
+        assert f"{written}] exegol-pentest" in "".join(text for text, _, _ in window([("id", "")], theme=EXEGOL)[0])
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_only_the_first_lines_of_an_output_are_shown_when_asked():

@@ -9,6 +9,7 @@ import shutil
 import signal
 import sys
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import __version__, colors
@@ -252,6 +253,28 @@ def record(command: str, cols: int) -> str:
     return output.decode("utf-8", errors="replace")
 
 
+def now() -> datetime:
+    """The date and the time, for a theme whose prompt writes when a command was run: the ones of this machine, in its time zone.
+
+    With SOURCE_DATE_EPOCH in the environment they are the ones that it gives, in seconds since 1970, in UTC: the variable that
+    makes a build give the same files each time makes pyclishot draw the same picture each time.
+    """
+    given = os.environ.get("SOURCE_DATE_EPOCH")
+    if not given:
+        return datetime.now().astimezone()
+    try:
+        # counted from 1970 and not read by fromtimestamp, which takes the dates that the system knows: on Windows they stop soon after the year 3000
+        return datetime(1970, 1, 1, tzinfo=UTC) + timedelta(seconds=int(given))
+    except (ValueError, OverflowError):  # not a number, or one that no date has
+        fail(f"SOURCE_DATE_EPOCH is not a date, in seconds since 1970: {given!r}")
+
+
+def timed(command: str, output: str | None, cols: int) -> tuple[str, str, datetime]:
+    """A command, what it shows in a terminal `cols` columns wide unless `output` is the saved output that stands for it, and when it was run."""
+    when = now()  # read before the command runs: a prompt that writes the time shows the one at which the command was typed
+    return command, record(command, cols) if output is None else output, when
+
+
 def writable(path: Path) -> None:
     """Stop here if the file `path` cannot be written, rather than once the commands have run."""
     # os.path and not the Path: for a folder that nobody may look into, the Path of Python 3.13 and before raises where os.path answers no
@@ -391,6 +414,7 @@ def draw(argv: Sequence[str] | None) -> None:
         parser.error(f"--save-colors {keep} is a file of the picture: give the colors a file of their own")
     for path in dict.fromkeys([svg_path, out, *([] if keep is None else [keep])]):
         writable(path)
+    now()  # a date that SOURCE_DATE_EPOCH gives and that cannot be read
     outputs: list[str | None] = []
     for _, path, where in blocks:
         try:
@@ -400,7 +424,7 @@ def draw(argv: Sequence[str] | None) -> None:
     # the terminal is asked for its colors before a command writes on it
     theme = THEMES[args.theme][args.light] if args.colors is None else colored(args.theme, args.colors, keep)
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
-    played = iter([(command, record(command, cols) if output is None else output) for (command, _, _), output in zip(blocks, outputs, strict=True)])
+    played = iter([timed(command, output, cols) for (command, _, _), output in zip(blocks, outputs, strict=True)])
     shown = [[next(played) for _ in group] for group in groups]  # window by window, once the commands have run in the order of the command line
 
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)

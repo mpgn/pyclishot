@@ -17,7 +17,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,400 lines of Python, in a wheel under 500 kB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,500 lines of Python, in a wheel under 500 kB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -134,13 +134,14 @@ Programs choose their colors for a dark screen. In a light window, a color that 
 
 ### The window of another terminal
 
-By default, `pyclishot` draws the window of the pictures above, with the three dots of a Mac. `--theme` draws the same window in other colors, or the window of another terminal, with its title bar, its prompt and its colors:
+By default, `pyclishot` draws the window of the pictures above, with the three dots of a Mac. `--theme` draws the same window in other colors or with the prompt of another shell, or the window of another terminal, with its title bar, its prompt and its colors:
 
 ```bash
 pyclishot -o git-mac-brown.png --theme mac-brown "git log --oneline --graph -8"
 pyclishot -o git-dracula.png --theme dracula "git log --oneline --graph -8"
 pyclishot -o git-solarized-light.png --theme solarized --light "git log --oneline --graph -8"
 pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
+pyclishot -o nxc-exegol.png --theme exegol "nxc smb 10.10.14.7 -u administrator -p 'Passw0rd!2026' --sam"
 pyclishot -o git-powershell.png --theme powershell "git log --oneline --graph -8"
 pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 ```
@@ -154,6 +155,8 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
        width="70%" alt="The same output drawn by pyclishot in the colors of Solarized Light: a cream window, gray-blue text, mustard hashes">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-kali.png"
        width="70%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/nxc/nxc-exegol.png"
+       width="70%" alt="A NetExec SMB session drawn by pyclishot in the shell of Exegol: the date and the time in red between brackets, then exegol-pentest and the folder, then the SAM hashes it dumped">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-powershell.png"
        width="70%" alt="The same output drawn by pyclishot in a black PowerShell window, after the PS prompt">
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-bash.png"
@@ -167,11 +170,13 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 | `dracula` | The window of `mac` in the colors of the [Dracula](https://draculatheme.com) color scheme: a dark blue-gray window, with its pink, its purple, its green and its pale yellow. What a program writes in blue is purple there, and what it writes in purple is pink, as in a terminal that has the scheme. With `--light`, the colors of Alucard, the light scheme of Dracula, on a cream window. |
 | `solarized` | The window of `mac` in the colors of the [Solarized](https://ethanschoonover.com/solarized/) color scheme: a dark teal window, or a cream one with `--light`. Solarized is soft on purpose: its text and its title have less contrast than in the other themes. A few of its colors would be too faint in a picture: they are a little lighter on the dark window, a little darker on the light one. |
 | `kali` | The terminal of Kali Linux. The prompt takes two lines, `┌──(kali㉿kali)-[~]` then `└─$`, and the command has the colors that zsh gives it there: the names of the programs and the options in green, a text in quotes in yellow. |
+| `exegol` | The shell of [Exegol](https://exegol.com) in the window of `mac`, on a violet background: Exegol runs in the terminal of your system, and has no window of its own. The prompt is the one of its zsh, `[Dec 10, 2026 - 09:26:28 (CET)] exegol-pentest workspace #`: the date and the time at which the command was run, in red, then the name of the container and the folder. The names of the programs are green and a text in quotes is yellow. |
 | `powershell` | PowerShell in Windows Terminal, on black. The prompt is `PS C:\>`, the names of the programs are yellow and the options gray. |
 | `bash` | bash in the terminal of Ubuntu: its aubergine window, and the prompt `user@ubuntu:~$` in green and blue. |
 
 - A theme is a look, and nothing more. The command still runs in your own shell, on your machine: `--theme powershell` does not run PowerShell.
-- The prompt is the one of a new install: the names `kali` and `user`, the folder `~`. Nothing in it comes from your machine.
+- The prompt is the one of a new install: the names `kali`, `user` and `exegol-pentest`, the folders `~` and `workspace`. Nothing in it comes from your machine, but the date and the time of `exegol`.
+- `exegol` writes when each command was run: the date and the time of your machine when the command starts, with the short name of its time zone, or its distance from UTC, `+01`, on Windows, which has no short name. A saved output has the date and the time at which the picture is drawn. To draw the same picture each time, give a date in `SOURCE_DATE_EPOCH`, in seconds since 1970, as for a build that can be done again: `SOURCE_DATE_EPOCH=33701232817 pyclishot --theme exegol ...` writes `[Dec 13, 3037 - 13:33:37 (UTC)]` before each command.
 - The title is the one that the terminal gives its window, `kali@kali: ~` for example. In `mac-brown`, `dracula` and `solarized` it is the first command, as in `mac`. `-t` writes another one.
 - The other options do what they do in the default window. `--light` draws the light window of the theme, and `--social` writes your handle before the buttons.
 - In a terminal, Dracula and Solarized have colors that cannot be read on their own window: the bright black of Solarized is the color of its dark background. `dracula` and `solarized` are made for a picture: each of the 16 colors can be read there. A bright color is drawn as the plain one, bright white apart: it is the strongest color of the window. To draw the colors of a scheme exactly as a terminal has them, give them in a file with `--colors`, below.
@@ -304,7 +309,7 @@ pyclishot -o windows.png \
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
-| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
+| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, `exegol`, the same window with the prompt of Exegol, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
 | `--light` | Draw a light window: dark text on white, or on cream in `dracula` and `solarized`. Each theme has one. Not with `--colors`: the window is then light when the background of these colors is lighter than their text. |
 | `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
 | `--colors FILE` | The same, with the colors that `FILE` holds: a file that `--save-colors` wrote, or one that you wrote in the same way. For a script, for CI, and for a terminal that does not tell its colors. |
