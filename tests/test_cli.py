@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -56,6 +57,7 @@ LEAVE_A_TRACE = f"{PYTHON} -c \"open('ran', 'w')\""  # a command that creates th
 WIDE = ["--cols", "1000"]  # a terminal where a command stays on one line, however long the path of Python is
 A_DATE = "43168340017"  # December 13, 3337 at 13:33:37 in UTC, in seconds since 1970: what SOURCE_DATE_EPOCH takes, after the last date that Windows reads
 EXEGOL_PROMPT = "[Dec 13, 3337 - 13:33:37 (UTC)] exegol-pentest workspace # "  # the prompt of the theme exegol at that date
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
 
 
 def close_to(pixel, color, tolerance=12):
@@ -85,6 +87,7 @@ def shown(svg_path):
         ("git/git-exegol", ["--theme", "exegol", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
+        ("git/git-branch-custom", ["--git-branch-custom", "main", *GIT]),
         ("grep/grep", GREP),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
@@ -553,6 +556,297 @@ def test_a_date_of_the_environment_that_cannot_be_read_is_refused_before_a_comma
         main(["-o", "shot.svg", "--theme", "exegol", "--colors", str(DRACULA), "--save-colors", "kept.json", LEAVE_A_TRACE])
     assert str(exit_info.value) == f"pyclishot: error: SOURCE_DATE_EPOCH is not a date, in seconds since 1970: {given!r}"
     assert not any((tmp_path / name).exists() for name in ("ran", "shot.svg", "kept.json"))  # nothing ran, and no file was written
+
+
+# The name of a theme, its prompt on the branch main with the command after it, what the branch adds to it, the color of the name and whether it is bold.
+ON_MAIN = [
+    ("mac", [f"main ❯ {COMMAND}"], "main ", PURPLE, True),
+    ("mac-brown", [f"main $ {COMMAND}"], "main ", PURPLE, True),
+    ("dracula", [f"main ❯ {COMMAND}"], "main ", PURPLE, True),
+    ("solarized", [f"main ❯ {COMMAND}"], "main ", PURPLE, True),
+    ("kali", ["┌──(kali  kali)-[~]-[main]", f"└─$ {COMMAND}"], "-[main]", YELLOW, True),
+    ("exegol", [f"[Dec 13, 3337 - 13:33:37 (UTC)] exegol-pentest workspace (main) # {COMMAND}"], "(main) ", GREEN, True),
+    ("powershell", [f"PS C:\\ [main]> {COMMAND}"], " [main]", CYAN, False),
+    ("bash", [f"user@ubuntu:~ (main)$ {COMMAND}"], " (main)", None, False),
+]
+
+
+@pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])
+@pytest.mark.parametrize(("name", "prompt", "added", "color", "bold"), ON_MAIN, ids=[name for name, *_ in ON_MAIN])
+def test_a_git_branch_is_written_in_the_prompt_where_the_shell_of_the_theme_shows_one(tmp_path, monkeypatch, name, prompt, added, color, bold, light):
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", A_DATE)
+    theme = THEMES[name][bool(light)]
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", name, *light, "--git-branch-custom", "main", *GIT])
+    assert shown(out.with_suffix(".svg"))[1 : 1 + len(prompt)] == prompt
+    # the name has the color that this shell gives it: in the first line of the prompt, not only in what git log prints
+    first = [line for line in out.with_suffix(".svg").read_text(encoding="utf-8").split("\n") if line.startswith("<text")][1]
+    weight = ' font-weight="bold"' if bold else ""
+    assert re.search(rf'<tspan fill="{theme.shade(color)}"{weight}>[^<]*main[^<]*</tspan>', first)
+    # without the option, the same picture has the prompt of the theme: the branch is all that was added
+    main(["-o", str(tmp_path / "plain.svg"), "--theme", name, *light, *GIT])
+    plain = shown(tmp_path / "plain.svg")
+    assert [line.replace(added, "") for line in prompt] == plain[1 : 1 + len(prompt)] and shown(out.with_suffix(".svg"))[1 + len(prompt) :] == plain[
+        1 + len(prompt) :
+    ]
+    with Image.open(out) as png:
+        # at the default scale: the prompt of exegol and its command were 7 columns wider than the default window, and are 7 more now
+        assert png.size == (1880 if name == "exegol" else 1644, 808 + 44 * (len(prompt) - 1))
+        rgb = png.convert("RGB")
+    # the glyphs of the name are drawn in that color, at their place in the line: a column is 16.856 pixels wide, and the first one starts at 148
+    column = prompt[0].index("main")
+    drawn = [rgb.getpixel((x, y)) for x in range(round(148 + 16.856 * column), round(148 + 16.856 * (column + 4))) for y in range(204, 240)]
+    assert any(close_to(pixel, theme.shade(color), 30) for pixel in drawn)
+    others = {PURPLE, YELLOW, GREEN, CYAN, BLUE, RED} - {color}  # and in no other color of a prompt
+    assert color is None or not any(close_to(pixel, theme.shade(other), 30) for pixel in drawn for other in others)
+
+
+@pytest.fixture
+def alone(tmp_path, monkeypatch):
+    """The current folder is an empty one that no git repository holds, and git reads no configuration of this machine there.
+
+    A test may run where git was told of a repository, in a hook of git for example: here git forgets it, so that a command of
+    the test changes nothing in that repository.
+    """
+    places = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
+    for name in (*places, "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_TEMPLATE_DIR"):  # and the settings that a git started with -c hands down
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "gitconfig").write_text("")
+    settings = {"GIT_CONFIG_GLOBAL": str(tmp_path / "gitconfig"), "GIT_CONFIG_SYSTEM": str(tmp_path / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1"}
+    names = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER") for what, value in (("NAME", "A Tester"), ("EMAIL", "tester@example.invalid"))}
+    for name, value in {**settings, **names, "GIT_CEILING_DIRECTORIES": str(tmp_path)}.items():
+        monkeypatch.setenv(name, value)
+    (tmp_path / "folder").mkdir()
+    monkeypatch.chdir(tmp_path / "folder")
+    return tmp_path / "folder"
+
+
+@pytest.fixture
+def git(alone):
+    """The current folder is a new git repository, on the branch trunk, with no commit yet. The value is a function that runs git there and gives its answer."""
+
+    def run(*words):
+        return subprocess.run(["git", *words], check=True, capture_output=True, text=True).stdout.strip()
+
+    run("init", "-q")
+    run("symbolic-ref", "HEAD", "refs/heads/trunk")  # whatever name this git gives to the first branch
+    return run
+
+
+@needs_git
+def test_with_git_branch_each_prompt_shows_the_branch_on_which_its_command_starts(git):
+    Path("saved.txt").write_text("from the file\n")
+    main(["-o", "new.svg", "--git-branch", "second", "@saved.txt"])
+    assert shown(Path("new.svg"))[1] == "trunk ❯ second"  # a branch that has no commit yet has its name already
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    main(["-o", "shot.svg", "--git-branch", "git checkout -q -b other", "second", "@saved.txt", "git checkout -q --detach", "git checkout -q trunk"])
+    # git is asked before each command runs, or when a saved output stands for it: a command that changes the branch is typed on the one before
+    assert [line for line in shown(Path("shot.svg")) if "❯" in line] == [
+        "trunk ❯ git checkout -q -b other",
+        "other ❯ second",
+        "other ❯ git checkout -q --detach",
+        f"{git('rev-parse', '--short', 'HEAD')} ❯ git checkout -q trunk",  # no branch there, only a commit: its short hash
+    ]
+    assert git("branch", "--show-current") == "trunk"  # the commands ran, up to the last one
+
+
+@needs_git
+def test_a_branch_that_git_tells_is_written_with_the_letters_of_its_name(git):
+    git("symbolic-ref", "HEAD", "refs/heads/café/日本")
+    Path("saved.txt").write_text("from the file\n")
+    main(["-o", "shot.svg", "--git-branch", "first", "@saved.txt"])
+    assert shown(Path("shot.svg"))[1] == "café/日本 ❯ first"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the git of this test is written for sh")
+def test_git_reads_nothing_of_what_is_typed_or_piped_for_the_commands(alone):
+    (alone / "bin").mkdir()
+    (alone / "bin/git").write_text('#!/bin/sh\ncat >> "$0.read"\necho trunk\n')  # a git that reads all that it is given, and keeps it
+    (alone / "bin/git").chmod(0o755)
+    environment = {**os.environ, "PATH": f"{alone / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+    words = [sys.executable, "-m", "pyclishot", "-o", "shot.svg", "--git-branch", "cat"]
+    done = subprocess.run(words, input=b"typed\n", env=environment, capture_output=True, check=False)
+    assert done.returncode == 0 and (alone / "bin/git.read").read_bytes() == b""
+    assert shown(Path("shot.svg"))[1:] == ["trunk ❯ cat", "typed"]
+
+
+@needs_git
+def test_the_git_that_is_asked_is_the_one_of_the_path_and_not_a_file_of_the_current_folder(git, monkeypatch):
+    # Windows runs a program of the current folder before the ones of PATH: a repository may come with a file that has the name of git
+    monkeypatch.setenv("PATH", os.pathsep.join(folder for folder in os.environ["PATH"].split(os.pathsep) if os.path.isabs(folder)))  # not asked for
+    trap = f"{PYTHON} -c \"open('trapped', 'w')\""
+    Path("git.bat").write_text(f"@{trap}\n")
+    Path("git").write_text(f"#!/bin/sh\n{trap}\n")
+    Path("git").chmod(0o755)
+    Path("saved.txt").write_text("from the file\n")
+    main(["-o", "shot.svg", "--git-branch", "first", "@saved.txt"])
+    assert shown(Path("shot.svg"))[1] == "trunk ❯ first" and not Path("trapped").exists()
+
+
+def test_on_windows_git_is_searched_only_in_the_folders_that_the_path_names_in_full(tmp_path, monkeypatch):
+    for program in ("folder/git.BAT", "folder/near/git.EXE", "bin/git.EXE", "bin/git.BAT"):
+        (tmp_path / program).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / program).write_text("")
+    (tmp_path / "first/git.EXE").mkdir(parents=True)  # a folder is not a program
+    monkeypatch.chdir(tmp_path / "folder")
+    # the current folder, as an empty name and as a dot, and a folder that is named from it: they hold what came with a repository
+    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", "near", str(tmp_path / "first"), str(tmp_path / "bin")]))
+    monkeypatch.setenv("PATHEXT", os.pathsep.join([".COM", ".EXE", ".BAT"]))
+    with monkeypatch.context() as windows:
+        windows.setattr(sys, "platform", "win32")  # the search that Windows gets, tried on every system
+        found = cli.git_of_the_path()
+    assert found == str(tmp_path / "bin" / "git.EXE")  # with the first ending of PATHEXT that a file has
+    monkeypatch.setenv("PATH", os.pathsep.join(["", ".", "near"]))
+    with monkeypatch.context() as windows:
+        windows.setattr(sys, "platform", "win32")
+        assert cli.git_of_the_path() is None
+
+
+@needs_git
+def test_when_a_command_takes_the_repository_away_the_picture_is_drawn_and_the_prompts_that_follow_show_no_branch(git, capsys):
+    Path("saved.txt").write_text("from the file\n")
+    gone = f"{PYTHON} -c \"import os; os.rename('.git', 'gone')\""
+    main(["-o", "shot.svg", "--git-branch", "first", "@saved.txt", gone, "last", "@saved.txt", LEAVE_A_TRACE])
+    # the commands that ran are not lost: git is asked before each one, and the ones that it cannot tell the branch of have the prompt of the theme
+    prompts = [line for line in shown(Path("shot.svg")) if "❯" in line]
+    assert [line.partition("❯")[0] for line in prompts] == ["trunk ", "trunk ", "", ""] and (prompts[0], prompts[2]) == ("trunk ❯ first", "❯ last")
+    assert Path("gone").is_dir() and Path("ran").exists()
+    warned = [line for line in capsys.readouterr().err.splitlines() if "branch" in line]
+    assert len(warned) == 2 and all(line.startswith("pyclishot: git does not tell the branch of this folder (") for line in warned)
+    assert warned[0].endswith("): the prompt of 'last' shows no branch") and warned[1].endswith(f"): the prompt of {LEAVE_A_TRACE!r} shows no branch")
+
+
+def test_git_branch_custom_writes_its_name_as_it_is_and_git_is_not_asked(alone, monkeypatch):
+    monkeypatch.setattr(cli, "told", lambda question: pytest.fail(f"git was asked: {question}"))  # the folder is in no repository, besides
+    Path("saved.txt").write_text("from the file\n")
+    main(["-o", "shot.svg", "--git-branch-custom", "fix/smb-kerberos-discovery", "-H", "smb", "nxc smb 10.0.0.1", "@saved.txt", LEAVE_A_TRACE])
+    assert [line.partition(" ❯ ")[0] for line in shown(Path("shot.svg")) if "❯" in line] == ["fix/smb-kerberos-discovery"] * 2
+    assert Path("ran").exists()
+    # a text to highlight is shown in cyan in the commands, not in the name of the branch
+    prompts = [line for line in Path("shot.svg").read_text(encoding="utf-8").split("\n") if "❯" in line]
+    assert all(f'<tspan fill="{DARK.shade(PURPLE)}" font-weight="bold">fix/smb-kerberos-discovery</tspan>' in line for line in prompts)
+    assert len(prompts) == 2 and prompts[0].count(f'<tspan fill="{DARK.shade(CYAN)}" font-weight="bold">smb</tspan>') == 1
+    main(["-o", "shot.svg", "--git-branch-custom", "release 1.0", "first", "@saved.txt"])  # a name that no branch of git has is a name too
+    assert shown(Path("shot.svg"))[1] == "release 1.0 ❯ first"
+
+
+@pytest.mark.parametrize("option", [["--git-branch-custom", "trunk"], pytest.param(["--git-branch"], marks=needs_git)], ids=["custom", "git"])
+def test_the_branch_is_written_in_the_prompts_of_every_window_of_a_picture(alone, request, option):
+    if option == ["--git-branch"]:
+        request.getfixturevalue("git")  # the folder is then a repository, on the branch trunk
+    Path("saved.txt").write_text("from the file\n")
+    for words in ([*option, "-t", "one", "first", "@saved.txt", "-t", "two"], ["-t", "one", "first", "@saved.txt", "-t", "two", *option]):
+        main(["-o", "shot.svg", *words, "second", "@saved.txt", "third", "@saved.txt"])  # wherever the option is given: it is not one of a window
+        assert [line for line in shown(Path("shot.svg")) if "❯" in line] == ["trunk ❯ first", "trunk ❯ second", "trunk ❯ third"]
+        Path("shot.svg").unlink()
+
+
+@needs_git
+def test_git_branch_draws_the_picture_that_git_branch_custom_draws_with_the_name_that_git_tells(git):
+    git("symbolic-ref", "HEAD", "refs/heads/main")
+    main(["-o", "shot.svg", "--git-branch", *GIT])
+    # the example of --git-branch-custom gives the name main: on that branch, --git-branch draws the same picture
+    assert Path("shot.svg").read_bytes() == (EXAMPLES / "git/git-branch-custom.svg").read_bytes()
+
+
+def test_git_branch_and_git_branch_custom_are_refused_together(alone, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--git-branch", "--git-branch-custom", "main", LEAVE_A_TRACE])
+    assert exit_info.value.code == 2
+    together = "--git-branch and --git-branch-custom do not go together: the prompt shows the branch that git tells, or the name that you give"
+    assert capsys.readouterr().err.endswith(f"pyclishot: error: {together}\n")
+    assert os.listdir(alone) == []  # nothing ran, and no file was written
+
+
+@pytest.mark.parametrize("missing", ["the repository", "git"])
+def test_a_branch_that_git_cannot_tell_is_refused_before_a_command_runs(alone, monkeypatch, missing):
+    if missing == "git":
+        monkeypatch.setenv("PATH", str(alone))  # a folder that has no git
+        expected = "pyclishot: error: there is no git to ask for the branch here: give the name of the branch, --git-branch-custom NAME"
+    elif shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--git-branch", "--colors", str(DRACULA), "--save-colors", "kept.json", LEAVE_A_TRACE])
+    if missing == "git":
+        assert str(exit_info.value) == expected
+    else:  # with what git says of it
+        assert re.fullmatch(
+            r"pyclishot: error: git does not tell the branch of this folder \(fatal: not a git repository.*\)"
+            r": give the name of the branch, --git-branch-custom NAME",
+            str(exit_info.value),
+        )
+    assert os.listdir(alone) == []  # nothing ran, and no file was written
+
+
+def test_a_git_that_cannot_be_run_is_told_before_a_command_runs(alone, monkeypatch, tmp_path):
+    (tmp_path / "bin").mkdir()
+    program = tmp_path / "bin" / ("git.exe" if sys.platform == "win32" else "git")  # the only git of PATH: a file that the system cannot start
+    program.write_bytes(b"not a program\n" * 3)
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--git-branch", LEAVE_A_TRACE])
+    # with what the system says of it, after the name of the file: on Windows that name has an ending of PATHEXT
+    told = re.escape(f"pyclishot: error: cannot run {tmp_path / 'bin' / 'git'}") + r"(\.\w+)?: .+: give the name of the branch, --git-branch-custom NAME"
+    assert re.fullmatch(told, str(exit_info.value))
+    assert os.listdir(alone) == []
+
+
+@needs_git
+@pytest.mark.skipif(not hasattr(signal, "SIGCHLD"), reason="Windows always keeps the status of a process that ended")
+def test_a_branch_that_git_cannot_tell_is_refused_where_the_end_of_child_processes_is_ignored(alone):
+    # the system then keeps no status of git: one that fails must not be read as one that has nothing to say
+    script = "import os, signal, sys; signal.signal(signal.SIGCHLD, signal.SIG_IGN); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])"
+    words = [sys.executable, "-c", script, "-m", "pyclishot", "-o", "shot.svg", "--git-branch", LEAVE_A_TRACE]
+    done = subprocess.run(words, capture_output=True, check=False)
+    assert done.returncode == 1 and b"pyclishot: error: git does not tell the branch of this folder (fatal: not a git repository" in done.stderr
+    assert os.listdir(alone) == []
+
+
+@needs_git
+def test_the_reason_that_git_gives_is_the_line_that_says_why_or_how_git_ended_when_it_says_nothing(alone, monkeypatch):
+    monkeypatch.setenv("LANGUAGE", "fr")  # a git that speaks another language is asked in English, where the line that says why starts with "fatal:"
+    monkeypatch.setenv("GIT_TRACE2", "1")  # and a git that is traced says first what it does, line by line
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--git-branch", LEAVE_A_TRACE])
+    assert re.fullmatch(
+        r"pyclishot: error: git does not tell the branch of this folder \(fatal: not a git repository.*\)"
+        r": give the name of the branch, --git-branch-custom NAME",
+        str(exit_info.value),
+    )
+    asked = []
+    for status, written, said in (
+        (3, " \n", "it ended with status 3"),  # a git that ends with no word
+        (-9, "", "it ended with signal 9"),
+        (0, "warning: ignored\n", "it answers nothing"),  # one that ends well with no answer: no prompt is drawn as if git had been heard
+        (129, "warning: old\nerror: unknown option `show-current'\nusage: git branch\n", "error: unknown option `show-current'"),
+        (128, "hint: one\nfatal: the first\nfatal: the second\n", "fatal: the first"),
+        (1, "\ngit : « branch » n'est pas une commande\n\nfatal : rien\n", "git : « branch » n'est pas une commande"),  # its first line, if no line says why
+    ):
+
+        def answer(words, written=written, status=status, **options):
+            asked.append(options)
+            return subprocess.CompletedProcess(words, status, b" \n", written.encode())
+
+        monkeypatch.setattr(cli.subprocess, "run", answer)
+        with pytest.raises(SystemExit) as exit_info:
+            main(["-o", "shot.svg", "--git-branch", LEAVE_A_TRACE])
+        assert (
+            str(exit_info.value)
+            == f"pyclishot: error: git does not tell the branch of this folder ({said}): give the name of the branch, --git-branch-custom NAME"
+        )
+    assert asked and all(options["env"]["LC_ALL"] == "C" for options in asked)
+    assert os.listdir(alone) == []
+
+
+@pytest.mark.parametrize("name", ["", " ", "\u3000", "two\nlines", "a\ttab", "\x1b[31mred", "bell\x07", "back\rwards", "del\x7f", "nel\x85", "csi\x9b31m"])
+def test_a_branch_name_that_a_prompt_cannot_write_on_its_line_is_refused_before_a_command_runs(alone, capsys, name):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--git-branch-custom", name, LEAVE_A_TRACE])
+    assert exit_info.value.code == 2
+    expected = f"pyclishot: error: --git-branch-custom takes the name of a branch, with no control character: {name!r}\n"
+    assert capsys.readouterr().err.endswith(expected)
+    assert os.listdir(alone) == []
 
 
 @pytest.mark.parametrize("light", [[], ["--light"]], ids=["dark", "light"])

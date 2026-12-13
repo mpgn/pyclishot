@@ -17,7 +17,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,500 lines of Python, in a wheel under 500 kB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,600 lines of Python, in a wheel under 500 kB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -175,7 +175,7 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8"
 | `bash` | bash in the terminal of Ubuntu: its aubergine window, and the prompt `user@ubuntu:~$` in green and blue. |
 
 - A theme is a look, and nothing more. The command still runs in your own shell, on your machine: `--theme powershell` does not run PowerShell.
-- The prompt is the one of a new install: the names `kali`, `user` and `exegol-pentest`, the folders `~` and `workspace`. Nothing in it comes from your machine, but the date and the time of `exegol`.
+- The prompt is the one of a new install: the names `kali`, `user` and `exegol-pentest`, the folders `~` and `workspace`. Nothing in it comes from your machine, but the date and the time of `exegol`, and the git branch that `--git-branch` adds.
 - `exegol` writes when each command was run: the date and the time of your machine when the command starts, with the short name of its time zone, or its distance from UTC, `+01`, on Windows, which has no short name. A saved output has the date and the time at which the picture is drawn. To draw the same picture each time, give a date in `SOURCE_DATE_EPOCH`, in seconds since 1970, as for a build that can be done again: `SOURCE_DATE_EPOCH=43168340017 pyclishot --theme exegol ...` writes `[Dec 13, 3337 - 13:33:37 (UTC)]` before each command.
 - The title is the one that the terminal gives its window, `kali@kali: ~` for example. In `mac-brown`, `dracula` and `solarized` it is the first command, as in `mac`. `-t` writes another one.
 - The other options do what they do in the default window. `--light` draws the light window of the theme, and `--social` writes your handle before the buttons.
@@ -223,6 +223,42 @@ The file is short, and you can write one by hand. `colors` lists the 16 colors o
 - On Windows, `pyclishot` cannot ask the terminal. `--colors FILE` works there.
 - A file whose name is `terminal` is given as `./terminal`.
 - `--save-colors` takes a file of its own: `pyclishot` refuses the name of the picture, and the name of the SVG that it writes next to a PNG.
+
+### The git branch in the prompt
+
+A shell can show the git branch of the folder in its prompt. To draw it, give `--git-branch`:
+
+```bash
+pyclishot -o git-branch.png --git-branch \
+    "git log --oneline -2" \
+    "git checkout -q fix/smb-kerberos" \
+    "git log --oneline -2" \
+    "git checkout -q main"
+```
+
+<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-branch.png"
+     width="70%" alt="Four git commands drawn by pyclishot: the prompt of the first two has the branch main in purple, and after git checkout the prompt of the last two has the branch fix/smb-kerberos">
+
+`pyclishot` asks git for the branch of the current folder before each command, and writes it where the shell of the theme shows a branch:
+
+| Theme | The prompt on the branch `main` |
+| --- | --- |
+| `mac`, `dracula`, `solarized` | `main ❯` |
+| `mac-brown` | `main $` |
+| `kali` | `┌──(kali㉿kali)-[~]-[main]`, then `└─$` on the next line |
+| `exegol` | `[Dec 10, 2026 - 09:26:28 (CET)] exegol-pentest workspace (main) #` |
+| `powershell` | `PS C:\ [main]>` |
+| `bash` | `user@ubuntu:~ (main)$` |
+
+- git is asked before each command. A command that changes the branch is drawn on the branch where you typed it, and the next command on the new one.
+- Where no branch is checked out, only a commit, the prompt has the short hash of that commit.
+- Outside a git repository, and on a machine that has no git 2.22 or later, `pyclishot` says so and draws nothing.
+- If a command takes the repository away, by deleting `.git` for example, the picture is still drawn: the prompts of the commands that follow show no branch, and `pyclishot` says so.
+- To write a name without asking git, give `--git-branch-custom main`. Use it with a saved output: `--git-branch` gives it the branch of the moment the picture is drawn, which may not be the one where the output was saved. It also draws a branch outside a git repository.
+- The two options do not go together: the prompt shows the branch that git tells, or the name that you give.
+- Each option goes for all the windows of a picture: with a name, each prompt has that name.
+- The prompt has the name of the branch, and none of the marks that a shell may add to it for the files that changed.
+- The prompts of Kali and of Exegol show no branch. For `kali` the place is a choice of `pyclishot`: at the end of the first line, in yellow, between brackets like the ones of the folder, close to what several of those who add a branch to that prompt do. `exegol` writes it as `gentoo` does, the theme of oh-my-zsh that Exegol starts from.
 
 ### Your handle in the title bar
 
@@ -314,6 +350,8 @@ pyclishot -o windows.png \
 | `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
 | `--colors FILE` | The same, with the colors that `FILE` holds: a file that `--save-colors` wrote, or one that you wrote in the same way. For a script, for CI, and for a terminal that does not tell its colors. |
 | `--save-colors FILE` | With `--colors`, write the colors of the picture in `FILE`, for `--colors FILE`. |
+| `--git-branch` | Write the git branch of the current folder in the prompt, where the shell of the theme shows one: `main ❯` in the default window, `user@ubuntu:~ (main)$` in `bash`. `pyclishot` asks git for it before each command: after a command that changes the branch, the prompt has the new one. Where no branch is checked out, the prompt has the short hash of the commit. Outside a git repository, `pyclishot` says so and draws nothing. |
+| `--git-branch-custom NAME` | The same, with `NAME` as the branch: git is not asked. For an output that was saved on another branch, or for a folder that is not a git repository. Not with `--git-branch`. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |

@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -25,8 +26,9 @@ COLS = 120  # the width of the terminal that a command sees, unless --cols fixes
 WIDEST = 210  # without --cols, a line longer than the terminal widens the window instead of going on at the next line: up to this many columns
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
+UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does not hold: the same, and what ends a line or moves along it
 
-USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -122,6 +124,18 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         "--save-colors",
         metavar="FILE",
         help="with --colors, write the colors of the picture in FILE: --colors FILE then draws with them where there is no terminal to ask",
+    )
+    p.add_argument(
+        "--git-branch",
+        action="store_true",
+        help="show the git branch of the current folder in the prompt, where the shell of --theme shows one: git is asked for it "
+        "before each command, so that a command that changes the branch is drawn on the one where it was typed",
+    )
+    p.add_argument(
+        "--git-branch-custom",
+        metavar="NAME",
+        help="show NAME in the prompt as the git branch, and do not ask git: for an output that was saved on another branch, "
+        "or for a folder that is not a git repository (not with --git-branch)",
     )
     p.add_argument(
         "--no-background",
@@ -269,10 +283,78 @@ def now() -> datetime:
         fail(f"SOURCE_DATE_EPOCH is not a date, in seconds since 1970: {given!r}")
 
 
-def timed(command: str, output: str | None, cols: int) -> tuple[str, str, datetime]:
-    """A command, what it shows in a terminal `cols` columns wide unless `output` is the saved output that stands for it, and when it was run."""
+class Untold(Exception):
+    """git did not tell the branch: why, in words that an error or a warning can start with."""
+
+
+def git_of_the_path() -> str | None:
+    """The git that the folders of PATH hold, if they hold one."""
+    if sys.platform != "win32":
+        return shutil.which("git")
+    # On Windows shutil.which looks in the current folder before the ones of PATH, as cmd.exe does. That folder is the one whose
+    # branch is asked: a git.bat that came with the files of a repository would be run in the place of git. Only the folders that
+    # PATH names in full are searched: one that is named from the current folder holds what came with the repository too.
+    endings = [ending for ending in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep) if ending]
+    folders = [folder for folder in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(folder)]
+    programs = (os.path.join(folder, "git" + ending) for folder in folders for ending in endings)
+    return next((program for program in programs if os.path.isfile(program)), None)
+
+
+def told(question: Sequence[str]) -> str:
+    """What git answers to `question`, the words that follow its name on a command line: the first line of it.
+
+    Raises Untold when there is no git to ask, when it cannot be run, or when it fails. An answer may be empty: git gives one
+    for the branch where only a commit is checked out.
+    """
+    git = git_of_the_path()
+    if git is None:
+        raise Untold("there is no git to ask for the branch here")
+    try:
+        # Where the end of child processes is ignored, the system does not keep the status of git: a git that fails would look like
+        # one that has nothing to say. No input: git has nothing to read here, and what is typed or piped is for the commands.
+        # git is asked in English, the language of the sentence that quotes it: the line that says why is found by its first word.
+        english = {**os.environ, "LC_ALL": "C"}
+        with handled({"SIGCHLD": signal.SIG_DFL}):
+            answer = subprocess.run([git, *question], stdin=subprocess.DEVNULL, capture_output=True, check=False, env=english)
+    except OSError as e:
+        raise Untold(f"cannot run {git}: {e.strerror or e}") from None
+    if answer.returncode:
+        said = [line.strip() for line in answer.stderr.decode("utf-8", errors="replace").splitlines() if line.strip()]
+        # the line that says why, "fatal: not a git repository" for example: a git that warns, or that is traced, writes other lines before it
+        why = next((line for line in said if line.startswith(("fatal:", "error:"))), said[0] if said else "")
+        ended = f"status {answer.returncode}" if answer.returncode > 0 else f"signal {-answer.returncode}"
+        raise Untold(f"git does not tell the branch of this folder ({why or 'it ended with ' + ended})")
+    return answer.stdout.decode("utf-8", errors="replace").strip().partition("\n")[0]
+
+
+def branch_now() -> str:
+    """The git branch of the current folder, as git tells it now: what a prompt shows of it.
+
+    Where no branch is checked out, only a commit, it is the short hash of that commit: a shell shows that hash there, each with
+    marks of its own that are not drawn. Raises Untold when git tells neither.
+    """
+    branch = told(["branch", "--show-current"]) or told(["rev-parse", "--short", "HEAD"])
+    if not branch:  # what no git does: a prompt with no branch would be drawn, and nothing would say that git was not heard
+        raise Untold("git does not tell the branch of this folder (it answers nothing)")
+    return branch
+
+
+def timed(command: str, output: str | None, cols: int, git: bool = False, branch: str = "") -> tuple[str, str, datetime, str]:
+    """A command, what it shows in a terminal `cols` columns wide unless `output` is the saved output that stands for it, and when it was run.
+
+    The last value is the git branch that the prompt of this command shows: `branch`, or with `git` the one that git tells now
+    for the current folder. It is empty when git does not tell the branch: a warning then says so.
+    """
     when = now()  # read before the command runs: a prompt that writes the time shows the one at which the command was typed
-    return command, record(command, cols) if output is None else output, when
+    if git:
+        try:
+            branch = branch_now()  # read before the command runs too: the command may change the branch
+        except Untold as e:
+            # git told the branch when pyclishot started: a command took the repository away since. What has run is not lost for that:
+            # the picture is drawn, and this prompt shows no branch, as the one of a shell in a folder that git does not follow.
+            warn(f"pyclishot: {e}: the prompt of {command!r} shows no branch")
+            branch = ""
+    return command, record(command, cols) if output is None else output, when, branch
 
 
 def writable(path: Path) -> None:
@@ -402,6 +484,11 @@ def draw(argv: Sequence[str] | None) -> None:
         parser.error("--light and --colors do not go together: the window is light when the background of these colors is lighter than their text")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
+    branch = args.git_branch_custom
+    if branch is not None and args.git_branch:
+        parser.error("--git-branch and --git-branch-custom do not go together: the prompt shows the branch that git tells, or the name that you give")
+    if branch is not None and (not branch.strip() or UNPRINTED.search(branch)):  # a prompt writes the name on its line, as it is
+        parser.error(f"--git-branch-custom takes the name of a branch, with no control character: {branch!r}")
     out = Path(args.out)
     kind = out.suffix.lower()
     if kind not in (".png", ".svg"):
@@ -415,6 +502,11 @@ def draw(argv: Sequence[str] | None) -> None:
     for path in dict.fromkeys([svg_path, out, *([] if keep is None else [keep])]):
         writable(path)
     now()  # a date that SOURCE_DATE_EPOCH gives and that cannot be read
+    if args.git_branch:
+        try:
+            branch_now()
+        except Untold as e:
+            fail(f"{e}: give the name of the branch, --git-branch-custom NAME")
     outputs: list[str | None] = []
     for _, path, where in blocks:
         try:
@@ -424,7 +516,7 @@ def draw(argv: Sequence[str] | None) -> None:
     # the terminal is asked for its colors before a command writes on it
     theme = THEMES[args.theme][args.light] if args.colors is None else colored(args.theme, args.colors, keep)
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
-    played = iter([timed(command, output, cols) for (command, _, _), output in zip(blocks, outputs, strict=True)])
+    played = iter([timed(command, output, cols, args.git_branch, branch or "") for (command, _, _), output in zip(blocks, outputs, strict=True)])
     shown = [[next(played) for _ in group] for group in groups]  # window by window, once the commands have run in the order of the command line
 
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)

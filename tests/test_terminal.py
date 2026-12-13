@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from pyclishot.terminal import ROWS, Screen, dated, output_lines, prompt_line, typed, window, windows
+from pyclishot.terminal import ROWS, Screen, dated, output_lines, prompt_line, prompt_of, typed, window, windows
 from pyclishot.theme import (
     BASH,
     BLUE,
@@ -30,6 +30,8 @@ from pyclishot.theme import (
     PURPLE,
     QUOTED,
     RED,
+    THEMES,
+    WHEN,
     WHITE,
     YELLOW,
     recolored,
@@ -676,6 +678,66 @@ def test_the_prompt_of_exegol_writes_when_each_command_was_run():
     assert before <= datetime.strptime(written[1 : written.index(" (")], "%b %d, %Y - %H:%M:%S") <= datetime.now()
     # the prompt of another theme writes no time: the picture is the same whenever the command was run
     assert window([("ls", "a\n", MORNING)], theme=KALI) == window([("ls", "a\n")], theme=KALI)
+
+
+def test_a_prompt_shows_a_git_branch_where_the_shell_of_its_theme_shows_one():
+    def shown(theme, *branch, **options):
+        return ["".join(text for text, _, _ in line) for line in window([("ls", "a\n", MORNING, *branch)], theme=theme, **options)]
+
+    assert shown(DARK, "main") == ["main ❯ ls", "a"]
+    assert shown(MAC_BROWN, "main") == ["main $ ls", "a"]
+    assert shown(KALI, "main") == ["┌──(kali㉿kali)-[~]-[main]", "└─$ ls", "a"]
+    assert shown(EXEGOL, "main") == ["[Dec 10, 2026 - 09:26:28 (CET)] exegol-pentest workspace (main) # ls", "a"]
+    assert shown(POWERSHELL, "main") == ["PS C:\\ [main]> ls", "a"]
+    assert shown(BASH, "main") == ["user@ubuntu:~ (main)$ ls", "a"]
+    # the name has the color that this shell gives it, and so has what goes around it
+    assert prompt_line("ls", branch="fix/smb") == [("fix/smb", PURPLE, True), (" ", None, False), ("❯ ", GREEN, True), ("ls", WHITE, True)]
+    # whatever the name is: a branch may have the name of what a prompt puts in the place of the time, or of the branch
+    assert [prompt_of(EXEGOL.style, MORNING, name)[0][6] for name in (WHEN, "{branch}")] == [(WHEN, GREEN, True), ("{branch}", GREEN, True)]
+    assert prompt_of(KALI.style, branch="main")[0][-4:] == [("]", GREEN, False), ("-[", GREEN, False), ("main", YELLOW, True), ("]", GREEN, False)]
+    assert prompt_of(EXEGOL.style, MORNING, "main")[0][-6:] == [
+        ("workspace ", BLUE, True), ("(", PURPLE, True), ("main", GREEN, True), (") ", PURPLE, True), ("#", BLUE, True), (" ", None, False),
+    ]  # fmt: skip
+    assert prompt_line("ls", style=POWERSHELL.style, branch="main") == [
+        ("PS C:\\", None, False), (" [", YELLOW, False), ("main", CYAN, False), ("]", YELLOW, False), ("> ", None, False), ("ls", YELLOW, False),
+    ]  # fmt: skip
+    assert prompt_line("ls", style=BASH.style, branch="main")[2:] == [
+        ("~", BLUE, True), (" (", None, False), ("main", None, False), (")", None, False), ("$ ", None, False), ("ls", None, False),
+    ]  # fmt: skip
+    for dark, light in THEMES.values():
+        assert dark.style == light.style
+        # a block that tells no branch, or an empty one, has the prompt of the theme: nothing is left of what goes around a name
+        assert shown(dark) == shown(dark, "") != shown(dark, "main")
+        assert prompt_of(dark.style, MORNING) == [
+            [(dated(MORNING) if text == WHEN else text, color, bold) for text, color, bold in line] for line in dark.style.prompt
+        ]
+        # the place of the branch is counted from the start of the prompt: a number from its end would be read as another place
+        row, part, cut = dark.style.branch[1]
+        assert 0 <= row < len(dark.style.prompt) and 0 <= part < len(dark.style.prompt[row]) and 0 <= cut <= len(dark.style.prompt[row][part][0])
+        # with a branch, the prompt is that one with the name and what goes around it written at one place
+        plain, named = ("".join(text for line in prompt_of(dark.style, MORNING, branch) for text, _, _ in line) for branch in ("", "a-branch"))
+        start = next(place for place, (one, other) in enumerate(zip(plain + "\0", named, strict=False)) if one != other)
+        added = named[start : len(named) - (len(plain) - start)]
+        assert named == plain[:start] + added + plain[start:] and added.count("a-branch") == 1 and len(added) <= len("a-branch") + 4
+    # each command has its own branch, and a long name leaves less room for the command
+    lines = [
+        "".join(text for text, _, _ in line) for line in window([("ls", "", MORNING, "one"), ("echo " + "x" * 30, "", MORNING, "another/branch")], cols=40)
+    ]
+    assert lines == ["one ❯ ls", "", "another/branch ❯ echo " + "x" * 18, "x" * 12]
+    # where the window could have been wider for the command and is not, the prompt is written again for its width, with the same branch
+    long = window([("echo " + "x" * 60, "short\n", MORNING, "main")], cols=40, widest=50)
+    assert ["".join(text for text, _, _ in line) for line in long] == ["main ❯ echo " + "x" * 28, "x" * 32, "short"]
+    long = window([("echo " + "x" * 60, "short\n", MORNING, "main")], cols=40, widest=50, theme=KALI)  # and so is each line of a prompt of two lines
+    assert ["".join(text for text, _, _ in line) for line in long] == ["┌──(kali㉿kali)-[~]-[main]", "└─$ echo " + "x" * 31, "x" * 29, "short"]
+    # the first line of a prompt of two lines is cut as any line is, when the name is too long for it
+    tall = window([("ls", "a\n", MORNING, "b" * 30)], cols=40, theme=KALI)
+    assert ["".join(text for text, _, _ in line) for line in tall] == ["┌──(kali㉿kali)-[~]-[" + "b" * 19, "b" * 11 + "]", "└─$ ls", "a"]
+    # in a picture of several windows, each window writes the branches of its own commands
+    drawn = windows([[("a", "", MORNING, "one")], [("b", "", MORNING, "two"), ("c", "", MORNING)]])
+    assert [["".join(text for text, _, _ in line) for line in lines] for lines in drawn] == [["one ❯ a"], ["two ❯ b", "", "❯ c"]]
+    # a name with wide characters takes the columns that they take
+    wide = window([("ls -la", "a\n", MORNING, ZHONG + WEN)], cols=10)
+    assert ["".join(text for text, _, _ in line) for line in wide] == [f"{ZHONG}{WEN} ❯ ls", "-la", "a"]
 
 
 def test_the_date_of_a_prompt_is_written_as_a_shell_writes_it_with_the_short_name_of_the_time_zone():

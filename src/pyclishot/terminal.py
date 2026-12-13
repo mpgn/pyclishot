@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, WHEN, Style, Theme, contrast, dimmed
+from .theme import ANSI, BLUE, BRANCH, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, WHEN, Style, Theme, contrast, dimmed
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -37,8 +37,9 @@ HANDLE = re.compile(r"(?<!\w)@\w+")  # not the @ of an e-mail address or of user
 LINKS = ((URL, BLUE), (HANDLE, PURPLE))  # what gets a color in a text that has none
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")  # as a prompt writes them, in any language of the system
 ZONE = re.compile(r"[A-Za-z]{3,6}|[+-]\d\d(?:\d\d)?")  # the name of a time zone on a Unix system: CET, UTC, or +03 and +0545 for one that has no name
-# A command, what it showed, and when it was run: a block that does not tell when was run now.
-Block = tuple[str, str] | tuple[str, str, datetime]
+# A command, what it showed, when it was run, and the git branch on which it was run: a block that does not tell when was run now,
+# and one that tells no branch shows none.
+Block = tuple[str, str] | tuple[str, str, datetime] | tuple[str, str, datetime, str]
 # what a command is made of, as far as a shell colors it while it is typed
 TYPED = re.compile(
     r"""(?P<space>\s+)|(?P<quoted>'[^']*'?|"(?:[^"\\]|\\.)*"?)"""
@@ -580,10 +581,26 @@ def stamped(line: Iterable[tuple[str, str | None, bool]], when: datetime | None)
     return [(dated(when or datetime.now().astimezone()) if text == WHEN else text, color, bold) for text, color, bold in line]
 
 
-def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DARK.style, when: datetime | None = None) -> Line:
+def prompt_of(style: Style, when: datetime | None = None, branch: str = "") -> list[Line]:
+    """The lines of the prompt of `style`: a prompt that writes the date and the time writes the ones of `when`, or the ones of now.
+
+    With `branch`, the name of a git branch, the prompt shows it where the shell of `style` shows the branch of a folder.
+    Without one it shows nothing of it, as that shell does in a folder that git does not follow.
+    """
+    lines = [stamped(line, when) for line in style.prompt]  # before the branch is written: its name is not read as a part of the prompt
+    if branch:
+        parts, (row, part, cut) = style.branch
+        around, color, bold = lines[row][part]  # the part of the prompt in which the branch comes: its text is written around the branch
+        named = [(branch if text == BRANCH else text, *look) for text, *look in parts]
+        lines[row][part : part + 1] = [piece for piece in ((around[:cut], color, bold), *named, (around[cut:], color, bold)) if piece[0]]
+    return lines
+
+
+def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DARK.style, when: datetime | None = None, branch: str = "") -> Line:
     """The last line of the prompt of `style`, then the command as that terminal shows it, with each of the texts to highlight in cyan.
 
-    A prompt that writes the date and the time writes the ones of `when`, at which the command was run.
+    A prompt that writes the date and the time writes the ones of `when`, at which the command was run. With `branch`, the prompt
+    shows this git branch: `prompt_of` tells where.
     """
     pieces = [(command, False)]  # the command cut where a highlight starts and where it ends
     for highlight in filter(None, highlights):
@@ -604,17 +621,17 @@ def prompt_line(command: str, highlights: Sequence[str] = (), style: Style = DAR
             else:
                 parts.append((char, *look))
             at += 1
-    return [*stamped(style.prompt[-1], when), *parts]
+    return [*prompt_of(style, when, branch)[-1], *parts]
 
 
-def prompt_rows(command: str, highlights: Sequence[str], cols: int, style: Style, when: datetime | None = None) -> tuple[list[Line], bool]:
+def prompt_rows(command: str, highlights: Sequence[str], cols: int, style: Style, when: datetime | None = None, branch: str = "") -> tuple[list[Line], bool]:
     """The lines of the prompt of `style` as a terminal `cols` columns wide shows them, and whether one of them had no room there.
 
-    A command that has no room goes on at the start of the next line. `when` is what `prompt_line` takes.
+    A command that has no room goes on at the start of the next line. `when` and `branch` are what `prompt_line` takes.
     """
     lines: list[Line] = []
     cut = False
-    for line in (*(stamped(line, when) for line in style.prompt[:-1]), prompt_line(command, highlights, style, when)):
+    for line in (*prompt_of(style, when, branch)[:-1], prompt_line(command, highlights, style, when, branch)):
         screen = Screen(cols)
         for text, color, bold in line:
             screen.color, screen.bold = color, bold
@@ -662,7 +679,8 @@ def window(
     """All the lines of the window: for each (command, raw output) block the prompt with the command, then the output.
 
     A block may tell, as a third value, when its command was run: a prompt that writes the date and the time writes these ones,
-    and the ones of now for a block that does not tell.
+    and the ones of now for a block that does not tell. A fourth value is the name of the git branch on which the command was
+    run: the prompt of this block shows it, and a block that has none shows no branch.
 
     With `head` or `tail`, only that many lines of the start or of the end of each output are shown. The terminal is `cols`
     columns wide, and a longer line goes on at the start of the next one. With `widest`, such a line is kept whole instead,
@@ -699,21 +717,25 @@ def windows(
     now = datetime.now().astimezone()  # one time for all the blocks that do not tell when their command was run
     drawn = [
         [
-            (command, when, *prompt_rows(command, highlights, room, theme.style, when), ends_only(output_lines(raw, cols, widest, palette, links), head, tail))
-            for command, raw, when in ((*block, now)[:3] for block in blocks)
+            (
+                (command, when, branch),
+                *prompt_rows(command, highlights, room, theme.style, when, branch),
+                ends_only(output_lines(raw, cols, widest, palette, links), head, tail),
+            )
+            for command, raw, when, branch in ((*block, *(now, "")[len(block) - 2 :]) for block in blocks)  # with what a block does not tell
         ]
         for blocks in groups
     ]
     # the width of the windows without the commands that have no room: these are then cut at that width, not at the widest one
-    whole = [line for group in drawn for _, _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
+    whole = [line for group in drawn for _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
     needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])
     pictured: list[list[Line]] = []
     for group in drawn:
         lines: list[Line] = []
-        for command, when, prompt, cut, output in group:
+        for (command, when, branch), prompt, cut, output in group:
             if lines:
                 lines.append([])
-            lines += prompt_rows(command, highlights, needed, theme.style, when)[0] if cut and needed < room else prompt
+            lines += prompt_rows(command, highlights, needed, theme.style, when, branch)[0] if cut and needed < room else prompt
             lines += output
         pictured.append(lines)
     return pictured

@@ -23,6 +23,12 @@ Written = tuple[str | None, bool]  # how a text is written: its color (None: the
 # In a prompt, the place of the date and of the time at which the command was run, for a shell that writes them there.
 WHEN = "{when}"
 
+# A text of a prompt: what it says, its color (None: the default foreground), and whether it is bold.
+Part = tuple[str, str | None, bool]
+
+# Among the parts that a prompt adds for a git branch, the place of its name.
+BRANCH = "{branch}"
+
 # A program can make a text dim and give it a color. The screen then puts DIMMED before the name of the color, and each theme draws
 # the color nearer to the one of its window: FADE of the way there, or less far, so that the text keeps a contrast of READABLE with the window.
 DIMMED = "dim "
@@ -103,7 +109,12 @@ class Style:
     bold_title: bool = False
     title: str | None = None  # of a window that is given no title: None is the first command
     # The lines of the prompt: a command is typed after the last one. A part that is WHEN is where the prompt writes the date and the time.
-    prompt: tuple[tuple[tuple[str, str | None, bool], ...], ...] = ((("❯ ", GREEN, True),),)
+    prompt: tuple[tuple[Part, ...], ...] = ((("❯ ", GREEN, True),),)
+    # What the prompt shows of a git branch, when it is given one: the parts that it adds, the one that is BRANCH being the name,
+    # then where they go: the number of the line of the prompt and the number of the part of that line in which they come, both
+    # counted from 0, and how many characters of that part are written before them. By default the name comes first, in the bold
+    # purple that Starship gives it.
+    branch: tuple[tuple[Part, ...], tuple[int, int, int]] = (((BRANCH, PURPLE, True), (" ", None, False)), (0, 0, 0))
     plain: Written = (WHITE, True)  # how a command is written
     typed: tuple[tuple[str, Written], ...] = ()  # the parts of a command that are written in another way, and how
 
@@ -166,7 +177,9 @@ LIGHT = Theme(
 # The other terminals. Their colors are the ones of the terminal, but for those that could not be read on its window: these keep
 # their hue, and are as far from the window as the shades of DARK and LIGHT are.
 
-# Kali Linux: the Kali-Dark and Kali-Light color schemes of its terminal, the prompt on two lines and the colors of its zsh
+# Kali Linux: the Kali-Dark and Kali-Light color schemes of its terminal, the prompt on two lines and the colors of its zsh.
+# The prompt of Kali shows no git branch. Several of those who add one to it write it at the end of the first line, between
+# brackets and in yellow: so does this one, between brackets like the ones of the folder.
 KALI = Theme(
     shades={
         FG: "#ffffff", WHITE: "#ffffff", MUTED: "#e2e4e8", DIM: "#878b98",
@@ -187,6 +200,7 @@ KALI = Theme(
             (("┌──(", GREEN, False), ("kali㉿kali", BLUE, True), (")-[", GREEN, False), ("~", None, True), ("]", GREEN, False)),
             (("└─", GREEN, False), ("$", BLUE, True), (" ", None, False)),
         ),
+        branch=((("-[", GREEN, False), (BRANCH, YELLOW, True), ("]", GREEN, False)), (0, 4, 1)),  # after the "]" that ends the first line
         plain=(None, False),
         typed=((NAME, (GREEN, False)), (OPTION, (GREEN, False)), (QUOTED, (YELLOW, False)), (JOINT, (BLUE, True))),
     ),
@@ -208,7 +222,8 @@ KALI_LIGHT = replace(
 # Exegol: the prompt of its zsh in the window of a Mac, since Exegol runs in the terminal of any system and has no window of its own.
 # The prompt writes when the command was run, then the name of the container and the folder, as root sees them in the folder where
 # Exegol starts. zsh colors the name of a program and a text in quotes there, and leaves the options as they are. The canvas and
-# the glow have the violet of the documentation of Exegol, dark and light.
+# the glow have the violet of the documentation of Exegol, dark and light. The prompt of Exegol shows no git branch: the theme of
+# oh-my-zsh that Exegol loads before it sets its own prompt, gentoo, writes one after the folder, in green between purple brackets.
 EXEGOL = replace(
     DARK,
     canvas=("#0a0415", "#16092e"),
@@ -225,13 +240,16 @@ EXEGOL = replace(
                 (" ", None, False),
             ),
         ),
+        branch=((("(", PURPLE, True), (BRANCH, GREEN, True), (") ", PURPLE, True)), (0, 4, len("workspace "))),  # between the folder and the "#"
         plain=(None, False),
         typed=((NAME, (GREEN, False)), (QUOTED, (YELLOW, False))),
     ),
 )
 EXEGOL_LIGHT = replace(LIGHT, canvas=("#f9fcff", "#efe7ff"), shadow="#9275fa", style=EXEGOL.style)
 
-# PowerShell in Windows Terminal: the Campbell color scheme on black, One Half Light on white, and the colors of PSReadLine
+# PowerShell in Windows Terminal: the Campbell color scheme on black, One Half Light on white, and the colors of PSReadLine.
+# A git branch is written as posh-git writes it, the module that shows one in this prompt: after the folder, in cyan between yellow
+# brackets. posh-git leaves out the "PS" that starts the prompt: here it stays, so that the prompt is the same with a branch and without one.
 POWERSHELL = Theme(
     shades={
         FG: "#cccccc", WHITE: "#f2f2f2", MUTED: "#bababa", DIM: "#797979",
@@ -248,6 +266,7 @@ POWERSHELL = Theme(
         spacing=44,
         title="Windows PowerShell",
         prompt=((("PS C:\\> ", None, False),),),
+        branch=(((" [", YELLOW, False), (BRANCH, CYAN, False), ("]", YELLOW, False)), (0, 0, len("PS C:\\"))),  # between the folder and the ">"
         plain=(None, False),
         typed=((NAME, (YELLOW, False)), (OPTION, (DIM, False)), (NUMBER, (WHITE, False)), (QUOTED, (CYAN, False))),
     ),
@@ -266,7 +285,8 @@ POWERSHELL_LIGHT = replace(
     brightest=0.174,
 )  # fmt: skip
 
-# bash in the terminal of Ubuntu: its aubergine window, the Tango colors, and the prompt that Debian and Ubuntu give to bash
+# bash in the terminal of Ubuntu: its aubergine window, the Tango colors, and the prompt that Debian and Ubuntu give to bash.
+# A git branch is written as the prompt function of git writes its name there, __git_ps1: after the folder, between brackets, with no color.
 BASH = Theme(
     shades={
         FG: "#ffffff", WHITE: "#ffffff", MUTED: "#f4f4f4", DIM: "#a59ca3",
@@ -286,6 +306,7 @@ BASH = Theme(
         bold_title=True,
         title="user@ubuntu: ~",
         prompt=((("user@ubuntu", GREEN, True), (":", None, False), ("~", BLUE, True), ("$ ", None, False)),),
+        branch=(((" (", None, False), (BRANCH, None, False), (")", None, False)), (0, 3, 0)),  # between the folder and the "$"
         plain=(None, False),
     ),
 )  # fmt: skip
