@@ -335,15 +335,26 @@ pyclishot -o windows.png \
 
 ### A command that runs and is not drawn
 
-Some commands only prepare what the next one shows: a `git checkout` between the run of the tests before a fix and the run after it. Give the numbers of these commands with `--hidden`: they run in their turn, and the picture has no line of them.
+Some commands only prepare what the next one shows: a `git checkout` between the run of the tests before a fix and the run after it. Give the numbers of these commands with `--hidden`: they run in their turn, and the picture has no line of them. Here are four commands drawn in two windows, then the same four in one window of another theme:
 
 ```bash
-pyclishot -o fix.png --git-branch --hidden 2,4 \
-    -t "before the fix" "pytest -q" "git checkout -q fix" \
-    -t "after the fix" "pytest -q" "git checkout -q main"
+pyclishot -o git-hidden.png --git-branch --hidden 2,4 \
+    -t "before the fix" "git log --oneline -2" "git checkout -q fix/smb-kerberos" \
+    -t "after the fix" "git log --oneline -2" "git checkout -q main"
+
+pyclishot -o git-hidden-solarized-light.png --theme solarized --light --git-branch --hidden 2,4 \
+    "git log --oneline -2" "git checkout -q fix/smb-kerberos" \
+    "git log --oneline -2" "git checkout -q main"
 ```
 
-The picture has two windows with one command each: `main ❯ pytest -q` and the run on that branch, then `fix ❯ pytest -q` and the run on the other one. The second command and the fourth one, the two `git checkout`, are not in it.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-hidden.png"
+       width="49%" alt="Two windows drawn by pyclishot in one picture, titled before the fix and after the fix: git log on the branch main, then git log on the branch fix/smb-kerberos, with no line of git checkout">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-hidden-solarized-light.png"
+       width="49%" alt="The same two git log commands drawn by pyclishot in one light window of the Solarized theme: the prompt of the first one has the branch main, the prompt of the second one the branch fix/smb-kerberos">
+</p>
+
+Each picture draws the two `git log` only. The second command and the fourth one, the two `git checkout`, ran and are not in it: the prompt of the second `git log` has the branch that the first `git checkout` went to. “The git branch in the prompt”, above, has the picture of these four commands with none of them hidden.
 
 - The commands are counted from 1 in the order in which you write them, over all the windows, wherever you write `--hidden`. In a file of `-f` too: the numbers count its commands, not its lines. A blank line, a comment and an `@FILE` are not commands.
 - A hidden command runs like the others, and you see what it prints while it runs. If it fails, `pyclishot` says so and still makes the picture: nothing in the picture shows that it failed.

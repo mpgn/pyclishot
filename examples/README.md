@@ -39,6 +39,14 @@ pyclishot -o git-branch-custom.png --git-branch-custom main "git log --oneline -
 # each command, and two of its commands change it. It was drawn once, in a repository that has these two branches: the tests do not draw it again
 pyclishot -o git-branch.png --git-branch "git log --oneline -2" "git checkout -q fix/smb-kerberos" "git log --oneline -2" "git checkout -q main"
 
+# git-hidden.png and git-hidden-solarized-light.png, the pictures of --hidden in the main README, are the same four commands with the two
+# git checkout hidden, in two windows then in one. A hidden command has to run: they were drawn once in that repository, and the tests do not draw them again
+pyclishot -o git-hidden.png --git-branch --hidden 2,4 \
+    -t "before the fix" "git log --oneline -2" "git checkout -q fix/smb-kerberos" \
+    -t "after the fix" "git log --oneline -2" "git checkout -q main"
+pyclishot -o git-hidden-solarized-light.png --theme solarized --light --git-branch --hidden 2,4 \
+    "git log --oneline -2" "git checkout -q fix/smb-kerberos" "git log --oneline -2" "git checkout -q main"
+
 # unicode: its emoji and its Asian characters are drawn with fonts of your system
 pyclishot -o unicode.png -t "Unicode support - emoji, accents, 日本語, 한국어" "./build-docs.sh" @docs.ansi
 pyclishot -o unicode-light.png --light -t "Unicode support - emoji, accents, 日本語, 한국어" "./build-docs.sh" @docs.ansi
