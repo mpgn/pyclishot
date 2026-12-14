@@ -1,6 +1,11 @@
-# pyclishot
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo.png"
+       width="140" alt="The logo of pyclishot: an instant photo of a terminal prompt">
+</p>
 
-Clean screenshots of real terminal output, in one command.
+<h1 align="center">pyclishot</h1>
+
+<p align="center">Clean screenshots of real terminal output, in one command.</p>
 
 `pyclishot` runs your command, records what it prints with its colors, and draws it in a terminal window, dark or light: a PNG ready to post, with an SVG next to it. There is no window to resize and nothing to crop, and every picture has the same look.
 
