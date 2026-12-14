@@ -28,7 +28,7 @@ MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does not hold: the same, and what ends a line or moves along it
 
-USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -53,6 +53,17 @@ def positive(kind: Callable[[str], float], name: str, most: float = math.inf) ->
     return convert
 
 
+def numbers(value: str) -> list[int]:
+    """The numbers of commands that --hidden takes: "2,4" is the second command and the fourth one."""
+    try:
+        found = [int(item) for item in value.split(",")]
+    except ValueError:  # an empty item too: "2,,4"
+        found = []
+    if not found or min(found) < 1:
+        raise argparse.ArgumentTypeError(f"expected the numbers of the commands to hide, counted from 1 and with commas between them, got {value!r}")
+    return found
+
+
 def build_parser(part: bool = False) -> argparse.ArgumentParser:
     """The parser of the command line. With `part`, the one of a part of it, which gives the commands of one window: -o may be in another part."""
     p = argparse.ArgumentParser(
@@ -72,7 +83,7 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         default=[],
         metavar="FILE",
         help="read the commands from FILE, one per line and with no quotes around them, as if each line were given here: "
-        "a line may be @FILE, blank lines and lines that start with # are skipped (repeatable)",
+        "a line may be @FILE, blank lines and lines that start with # are skipped (repeatable; not with commands given here for the same window)",
     )
     p.add_argument(
         "-t",
@@ -91,8 +102,20 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         metavar="TEXT",
         help="text shown in cyan where a command contains it, e.g. an image name (repeatable; a text that starts with a dash is written --highlight=TEXT)",
     )
+    # --hidden came after --highlight: --hi, which meant --highlight until then, would be refused as ambiguous, and a script that has it would stop working
+    p.add_argument("--hi", dest="highlight", action="append", metavar="TEXT", help=argparse.SUPPRESS)
     p.add_argument("--head", type=positive(int, "integer"), metavar="N", help="draw the first N lines only of what each command prints")
     p.add_argument("--tail", type=positive(int, "integer"), metavar="N", help="draw the last N lines only; with --head, the first lines and the last ones")
+    p.add_argument(
+        "--hidden",
+        action="append",
+        default=[],
+        type=numbers,
+        metavar="N[,N...]",
+        help="run the commands that have these numbers, but do not draw them: neither the command nor what it prints. The commands are counted from 1 "
+        "in the order in which they are given, over all the windows: --hidden 2,4 hides the second one and the fourth one. "
+        "For a command that only prepares what the next one shows, a git checkout between two runs for example (repeatable)",
+    )
     p.add_argument(
         "--cols",
         type=positive(int, "integer", MAX_COLS),
@@ -461,13 +484,21 @@ def draw(argv: Sequence[str] | None) -> None:
     groups: list[list[tuple[str, str | None, str]]] = []  # the blocks of each window
     for number, part in enumerate(per_window(parser, words, args)):
         sources: list[list[tuple[str, str | None]]] = []
-        for path in part.file:  # the commands of the files come first, in the order of the files
+        for path in part.file:  # in the order of the files
             lines = listed(path)
             if not lines:
                 parser.error(f"{path} lists no command")
             sources.append(lines)
         sources.append([(item, None) for item in part.blocks])
         group = [block for items in sources for block in parse_blocks(parser, items)]  # source by source: an @FILE does not reach a command of another file
+        if part.file and part.blocks:
+            # the parser does not tell whether a file was written before a command or after it. With one of the two in a window,
+            # the commands run in the order in which they are written: the order in which --hidden counts them
+            where = f" in the window {args.title[number]!r}" if len(args.title) > 1 else ""  # a command before the first -t is in the first window
+            parser.error(
+                f"-f {part.file[0]} and {part.blocks[0]!r} do not go together{where}: "
+                "a window has its commands in files of -f or on the command line, not in both"
+            )
         if not group and len(args.title) > 1:
             parser.error(
                 f"the window {args.title[number]!r} has no command: the first -t gives its title to the first window, "
@@ -477,6 +508,19 @@ def draw(argv: Sequence[str] | None) -> None:
     blocks = [block for group in groups for block in group]
     if not blocks:
         parser.error("give a command, or a file of commands with -f")
+    window_of = [window for window, group in enumerate(groups) for _ in group]  # the window of each command, in the order in which they run
+    hidden = {number for given in args.hidden for number in given}  # the commands that run and are not drawn, counted from 1 in that order
+    if hidden and max(hidden) > len(blocks):
+        parser.error(f"--hidden {max(hidden)}: there is no command {max(hidden)}, the last one is the command {len(blocks)}")
+    for number in sorted(hidden):
+        command, path, _ = blocks[number - 1]
+        if path is not None:
+            parser.error(f"--hidden {number} hides {command!r}, and @{path} holds its output: this command would not run, and would not be drawn")
+    drawn = {window for number, window in enumerate(window_of, 1) if number not in hidden}  # the windows that draw a command
+    for window in range(len(groups)):
+        if window not in drawn:
+            which = f" of the window {args.title[window]!r}" if len(args.title) > 1 else ""
+            parser.error(f"--hidden hides every command{which}: a window draws one command at least")
     for option, given in (("-t", bool(args.title)), ("--social", bool(args.social))):
         if given and not args.topbar:
             parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
@@ -516,12 +560,16 @@ def draw(argv: Sequence[str] | None) -> None:
     # the terminal is asked for its colors before a command writes on it
     theme = THEMES[args.theme][args.light] if args.colors is None else colored(args.theme, args.colors, keep)
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
-    played = iter([timed(command, output, cols, args.git_branch, branch or "") for (command, _, _), output in zip(blocks, outputs, strict=True)])
-    shown = [[next(played) for _ in group] for group in groups]  # window by window, once the commands have run in the order of the command line
+    shown: list[list[tuple[str, str, datetime, str]]] = [[] for _ in groups]  # window by window, what each one draws
+    for number, ((command, _, _), output, window) in enumerate(zip(blocks, outputs, window_of, strict=True), 1):
+        # in the order of the command line, a hidden command like the others. git is not asked for its branch: no prompt is drawn for it
+        played = timed(command, output, cols, args.git_branch and number not in hidden, branch or "")
+        if number not in hidden:
+            shown[window].append(played)
 
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)
-    # by default the title of the terminal that the theme looks like, or the first command on one line: it is cut to the width of the window
-    title = args.title[0] if args.title else theme.style.title or " ".join(blocks[0][0].split())
+    # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
+    title = args.title[0] if args.title else theme.style.title or " ".join(shown[0][0][0].split())
     svg, width, height = build_svg(
         first,
         title,

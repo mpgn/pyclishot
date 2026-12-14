@@ -17,7 +17,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,600 lines of Python, in a wheel under 500 kB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,700 lines of Python, in a wheel under 500 kB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -74,7 +74,7 @@ This draws the same picture as `pyclishot -o repo.png "git status --short" "git 
 - A line is a command as you type it at your prompt, with no quotes around it. The spaces at its start and at its end are dropped. A command takes one line: it cannot go on at the next one.
 - A line that starts with `@` names the file that holds the output of the command above it, which is a command of the same file. Like a name on the command line, it is looked for from the current directory. “Draw an output you saved”, below, tells what such a file is for.
 - Blank lines and lines that start with `#` are skipped.
-- Commands that you also give on the command line come after those of the file, wherever you write `-f`.
+- Give the commands in files or on the command line, not in both: `pyclishot` refuses a command, or an `@FILE`, that is written on the command line next to `-f`. In a picture of several windows, this goes window by window: one window may have its commands in files, and the next one on the command line.
 - To read several files one after the other, give `-f` several times.
 - The file is a text in UTF-8, or in UTF-16 with its byte order mark, as Windows PowerShell 5 writes it. A file in another encoding is refused, and none of its commands runs.
 - A file with control characters, such as the escape sequences of colors, is refused too: it is a saved output, which goes after its command as `@FILE`. With `-f`, each of its lines would be run as a command.
@@ -333,16 +333,37 @@ pyclishot -o windows.png \
 - With `--no-background`, the picture is transparent between two windows.
 - Each window has a title bar: `--no-topbar` is not for these pictures. For a window with nothing written in its bar, give `-t ""`.
 
+### A command that runs and is not drawn
+
+Some commands only prepare what the next one shows: a `git checkout` between the run of the tests before a fix and the run after it. Give the numbers of these commands with `--hidden`: they run in their turn, and the picture has no line of them.
+
+```bash
+pyclishot -o fix.png --git-branch --hidden 2,4 \
+    -t "before the fix" "pytest -q" "git checkout -q fix" \
+    -t "after the fix" "pytest -q" "git checkout -q main"
+```
+
+The picture has two windows with one command each: `main ❯ pytest -q` and the run on that branch, then `fix ❯ pytest -q` and the run on the other one. The second command and the fourth one, the two `git checkout`, are not in it.
+
+- The commands are counted from 1 in the order in which you write them, over all the windows, wherever you write `--hidden`. In a file of `-f` too: the numbers count its commands, not its lines. A blank line, a comment and an `@FILE` are not commands.
+- A hidden command runs like the others, and you see what it prints while it runs. If it fails, `pyclishot` says so and still makes the picture: nothing in the picture shows that it failed.
+- Each command runs in a shell of its own: a `cd`, or a variable that a hidden command sets, is gone when the next command starts. Hide a command for what it leaves behind: a branch, files.
+- A program that a hidden command leaves running in the background ends when the terminal of that command closes, as “How a command runs” tells below. The file of an `@FILE` is read before the first command runs: a hidden command cannot write it.
+- By default the title of the window is the first command that is drawn.
+- `pyclishot` refuses a number that no command has, a window whose commands are all hidden, and a hidden command that has an `@FILE`: it would not run, and would not be drawn.
+- Several numbers go in one value, with commas between them, or in the option given again: `--hidden 2,4` or `--hidden 2 --hidden 4`. In `--hidden 2 4`, the `4` is a command, not a number of the option.
+
 ### Options
 
 | Option | Effect |
 | --- | --- |
 | `-o FILE`, `--out FILE` | The PNG to write. An SVG with the same name is written next to it. If `FILE` ends in `.svg`, only the SVG is written. |
-| `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. Repeat the option to read several files. In a picture of several windows, the commands of `FILE` go in the window of the `-t` before it. |
+| `-f FILE`, `--file FILE` | Read the commands from `FILE`, one per line, as if each line were given in quotes on the command line. A line may be the `@FILE` of the command above it. Blank lines and lines that start with `#` are skipped. Repeat the option to read several files. In a picture of several windows, the commands of `FILE` go in the window of the `-t` before it. Not with commands on the command line for the same window. |
 | `-t TITLE`, `--title TITLE` | The window title. The part after ` - ` (a dash between two spaces) is shown in cyan. By default the title is the first command, in one color, cut short when the title bar has no room for all of it. With the theme of another terminal, it is the title that this terminal gives its window. Give `-t` again to open another window under the first one, in the same picture: it has that title and shows the commands that follow it. |
 | `-H TEXT`, `--highlight TEXT` | Show `TEXT` in cyan where a command contains it: the name of an image or of a host, for example. Only the lines of the commands change, not what they print. Repeat the option to give several texts. Write a text that starts with a dash as `--highlight=--rm`. |
 | `--head N` | Draw the first `N` lines only of what each command prints. A dimmed `…` marks the cut. |
 | `--tail N` | Draw the last `N` lines only. With `--head`, the first lines and the last ones are drawn, with the `…` between them. |
+| `--hidden N[,N...]` | Run the commands that have these numbers, but do not draw them: neither the command nor what it prints. `--hidden 2,4` hides the second command and the fourth one. The commands are counted from 1, in the order in which you give them, over all the windows. For a command that only prepares what the next one shows: a `git checkout` between two runs of the tests, for example. Repeat the option to give more numbers. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
 | `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, `exegol`, the same window with the prompt of Exegol, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |

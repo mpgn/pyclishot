@@ -48,6 +48,7 @@ NO_TERMINAL = (
     if sys.platform == "win32"
     else "there is no terminal to ask for its colors here: give a file of colors, --colors FILE"
 )
+HIDDEN = "expected the numbers of the commands to hide, counted from 1 and with commas between them, got "  # what refuses a value of --hidden, before the value
 SYSTEM_FONTS = (
     "unicode/unicode",
     "unicode/unicode-light",
@@ -353,20 +354,12 @@ def test_a_file_of_commands_goes_in_the_window_of_the_title_before_it(tmp_path, 
     (tmp_path / "saved.txt").write_text("from the file\n")
     (tmp_path / "one.txt").write_text("first\n@saved.txt\n")
     (tmp_path / "two.txt").write_text("second\n@saved.txt\n")
-    # in a window as in a picture of one window: the commands of its file come first, wherever -f is written after its title
-    main(["-o", "shot.svg", "more", "@saved.txt", "-f", "one.txt", "-t", "a", "-t", "b", "last", "@saved.txt", "-f", "two.txt"])
-    assert shown(tmp_path / "shot.svg") == [
-        "a",
-        "❯ first",
-        "from the file",
-        "❯ more",
-        "from the file",
-        "b",
-        "❯ second",
-        "from the file",
-        "❯ last",
-        "from the file",
-    ]
+    # the file of the first window may be written before its title, as its commands may be in a picture of one window
+    main(["-o", "shot.svg", "-f", "one.txt", "-t", "a", "-t", "b", "-f", "two.txt"])
+    assert shown(tmp_path / "shot.svg") == ["a", "❯ first", "from the file", "b", "❯ second", "from the file"]
+    # each window has its commands in files or on the command line: one may have files, and the next one commands
+    main(["-o", "shot.svg", "-t", "a", "-f", "one.txt", "-f", "two.txt", "-t", "b", "last", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["a", "❯ first", "from the file", "❯ second", "from the file", "b", "❯ last", "from the file"]
 
 
 def test_the_commands_of_all_the_windows_run_in_the_order_of_the_command_line(tmp_path, capfd):
@@ -1182,6 +1175,18 @@ def test_a_text_of_the_commands_is_highlighted_and_the_option_has_a_short_form(t
     assert re.findall(rf'<tspan fill="{DARK.shade(CYAN)}" font-weight="bold">([^<]*)</tspan>', command) == ["log", "-8"]
 
 
+def test_a_short_form_of_highlight_that_worked_before_hidden_came_still_highlights(tmp_path, capsys):
+    main(["-o", str(tmp_path / "long.svg"), "--highlight", "log", *GIT])
+    assert f'<tspan fill="{DARK.shade(CYAN)}" font-weight="bold">log</tspan>' in (tmp_path / "long.svg").read_text(encoding="utf-8")
+    for short in (["--hi", "log"], ["--hi=log"]):
+        main(["-o", str(tmp_path / "short.svg"), *short, *GIT])
+        assert (tmp_path / "short.svg").read_bytes() == (tmp_path / "long.svg").read_bytes(), short
+    # the short form is not one more option to read in the help
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert "--highlight TEXT" in (text := capsys.readouterr().out) and not re.search(r"--hi\b", text)
+
+
 def test_svg_name_writes_the_svg_only(tmp_path, capsys):
     out = tmp_path / "shot.svg"
     main(["-o", str(out), *GIT])
@@ -1232,30 +1237,38 @@ def test_a_file_of_commands_skips_blank_lines_and_comments(tmp_path, monkeypatch
     assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ last # one", "from the file"]
 
 
-def test_commands_of_the_command_line_come_after_those_of_the_file(tmp_path, monkeypatch):
+def test_a_window_has_its_commands_in_files_or_on_the_command_line_and_not_in_both(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
-    (tmp_path / "commands.txt").write_text("first\n@saved.txt\n")
-    main(["-o", "shot.svg", "-t", "t", "more", "@saved.txt", "-f", "commands.txt"])  # wherever -f is written
-    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ more", "from the file"]
+    for name in ("commands.txt", "other.txt"):
+        (tmp_path / name).write_text(f"{LEAVE_A_TRACE}\n", encoding="utf-8")
+    refused = "-f commands.txt and {!r} do not go together{}: a window has its commands in files of -f or on the command line, not in both\n"
+    for words, item, where in (
+        (["-f", "commands.txt", "more", "@saved.txt"], "more", ""),
+        (["more", "@saved.txt", "-f", "commands.txt"], "more", ""),  # wherever -f is written: the parser does not tell which of the two came first
+        (["-f", "commands.txt", "--", "-v"], "-v", ""),
+        (["-f", "commands.txt", "-f", "other.txt", "more", "last"], "more", ""),  # the first file and the first command
+        (["-t", "only", "-f", "commands.txt", "more"], "more", ""),
+        # in a picture of several windows the window is named, with a file and a command of its own
+        (["-t", "one", "-f", "other.txt", "-t", "two", "-f", "commands.txt", "more"], "more", " in the window 'two'"),
+        (["-t", "one", "first", "@saved.txt", "-t", "two", "more", "-f", "commands.txt", "-t", "three", "-f", "other.txt"], "more", " in the window 'two'"),
+        (["more", "-t", "one", "-f", "commands.txt", "-t", "two", "last", "@saved.txt"], "more", " in the window 'one'"),  # what comes before the first -t
+    ):
+        with pytest.raises(SystemExit) as exit_info:
+            main(["-o", "shot.svg", *words])
+        assert exit_info.value.code == 2 and capsys.readouterr().err.endswith(refused.format(item, where)), words
+    # what is wrong in a file or in a word is told first. A file that has no -f before it is not called a command: it is told what to write
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "-f", "commands.txt", "other.txt"])
+    assert exit_info.value.code == 2 and capsys.readouterr().err.endswith("; to run the commands that it lists, write -f other.txt\n")
+    assert sorted(os.listdir(tmp_path)) == ["commands.txt", "other.txt", "saved.txt"]  # nothing ran, and no file was written
 
 
 def test_commands_may_be_given_before_and_after_an_option(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "saved.txt").write_text("from the file\n")
-    (tmp_path / "commands.txt").write_text("listed\n@saved.txt\n")
-    main(["first", "@saved.txt", "-o", "shot.svg", "second", "-t", "t", "@saved.txt", "-f", "commands.txt", "last", "@saved.txt"])
-    assert shown(tmp_path / "shot.svg") == [
-        "t",
-        "❯ listed",
-        "from the file",
-        "❯ first",
-        "from the file",
-        "❯ second",
-        "from the file",
-        "❯ last",
-        "from the file",
-    ]
+    main(["first", "@saved.txt", "-o", "shot.svg", "second", "-t", "t", "@saved.txt", "last", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ second", "from the file", "❯ last", "from the file"]
     main(["-o", "shot.svg", "-t", "t", "--", "-v first", "@saved.txt"])  # after two dashes, a command may start with one
     assert shown(tmp_path / "shot.svg") == ["t", "❯ -v first", "from the file"]
     # a word that is an option of pyclishot too, and with no command before the dashes: Python 3.11 reads it as the option
@@ -1268,8 +1281,70 @@ def test_several_files_of_commands_are_read_in_the_order_given(tmp_path, monkeyp
     (tmp_path / "saved.txt").write_text("from the file\n")
     (tmp_path / "one.txt").write_text("first\n@saved.txt\n")
     (tmp_path / "two.txt").write_text("second\n@saved.txt\n")
-    main(["-o", "shot.svg", "-t", "t", "-f", "one.txt", "--file", "two.txt", "last", "@saved.txt"])
-    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ second", "from the file", "❯ last", "from the file"]
+    main(["-o", "shot.svg", "-t", "t", "-f", "one.txt", "--file", "two.txt"])
+    assert shown(tmp_path / "shot.svg") == ["t", "❯ first", "from the file", "❯ second", "from the file"]
+
+
+def test_a_hidden_command_runs_and_the_picture_is_the_one_drawn_without_it(tmp_path, monkeypatch, capfd):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    prepare = f"{PYTHON} -c \"print('x' * 150); open('ran', 'w')\""  # a line longer than the window is wide: drawn, it would widen it
+    long = "c" * 300  # too long for one line, it is cut where the longest line of the picture ends: the line of the hidden command is not one of them
+    main(["-o", "shot.svg", "--hidden", "1", prepare, "first", "@saved.txt", long, "@saved.txt"])
+    assert (tmp_path / "ran").exists() and capfd.readouterr().out.split() == ["x" * 150, "shot.svg"]  # it ran, and what it prints was shown meanwhile
+    # neither the command nor its output is in the picture, and the title by default is the first command that is drawn
+    assert shown(tmp_path / "shot.svg") == ["first", "❯ first", "from the file", "❯ " + "c" * 118, "c" * 120, "c" * 62, "from the file"]
+    main(["-o", "plain.svg", "first", "@saved.txt", long, "@saved.txt"])
+    assert (tmp_path / "shot.svg").read_bytes() == (tmp_path / "plain.svg").read_bytes()  # as wide and as high as without the command
+
+
+def test_hidden_counts_the_commands_in_the_order_given_over_the_windows_and_in_a_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    trace = f"{PYTHON} -c \"open('ran{{}}', 'w')\""  # a command that creates the file "ran" with a number after it
+    # in the file the fifth command is on the seventh line: a comment, a blank line and an @FILE are not commands. It is the third one
+    # of its window, and the other hidden command is the second one of its own: numbers counted in each window would hide other commands
+    (tmp_path / "commands.txt").write_text(f"# the second window\n\nthird\n@saved.txt\nfourth\n@saved.txt\n{trace.format(5)}\n", encoding="utf-8")
+    main(["-o", "plain.svg", "-t", "one", "first", "@saved.txt", "-t", "two", "third", "@saved.txt", "fourth", "@saved.txt"])
+    # the numbers of an option given again add up, and they are those of the whole command line: the option may be written in another window
+    for before, after in ((["--hidden", "2,5"], []), (["--hidden", "5"], ["--hidden", "2"]), ([], ["--hidden=2, 5"])):
+        main(["-o", "shot.svg", *before, "-t", "one", "first", "@saved.txt", trace.format(2), "-t", "two", "-f", "commands.txt", *after])
+        assert shown(tmp_path / "shot.svg") == ["one", "❯ first", "from the file", "two", "❯ third", "from the file", "❯ fourth", "from the file"]
+        assert (tmp_path / "shot.svg").read_bytes() == (tmp_path / "plain.svg").read_bytes()  # the picture of the two windows without these commands
+        ran = sorted(path.name for path in tmp_path.glob("ran*"))
+        assert ran == ["ran2", "ran5"]  # the two hidden commands ran
+        for name in ran:
+            (tmp_path / name).unlink()
+
+
+@needs_git
+def test_the_command_after_a_hidden_git_checkout_is_drawn_on_the_new_branch(git):
+    Path("saved.txt").write_text("from the file\n")
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    words = ["-t", "before", "run", "@saved.txt", "git checkout -q -b fix", "-t", "after", "run", "@saved.txt", "git checkout -q trunk"]
+    main(["-o", "shot.svg", "--git-branch", "--hidden", "2,4", *words])
+    # one run on each branch, each in its window, and no line for what went from a branch to the other
+    assert shown(Path("shot.svg")) == ["before", "trunk ❯ run", "from the file", "after", "fix ❯ run", "from the file"]
+    assert git("branch", "--show-current") == "trunk"  # the last command ran too
+
+
+@needs_git
+def test_git_is_not_asked_for_the_branch_of_a_hidden_command(git, capsys):
+    Path("saved.txt").write_text("from the file\n")
+    gone = f"{PYTHON} -c \"import os; os.rename('.git', 'gone')\""
+    main(["-o", "shot.svg", "--git-branch", "--hidden", "3", "first", "@saved.txt", gone, LEAVE_A_TRACE])
+    assert [line.partition("❯")[0] for line in shown(Path("shot.svg")) if "❯" in line] == ["trunk ", "trunk "]
+    # the hidden command starts where git has no repository left to tell the branch of: no prompt is drawn for it, so nothing warns of its prompt
+    assert Path("gone").is_dir() and Path("ran").exists() and "branch" not in capsys.readouterr().err
+
+
+def test_a_hidden_command_that_fails_is_reported_and_the_picture_is_drawn(tmp_path, monkeypatch, capfd):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("from the file\n")
+    command = f'{PYTHON} -c "import sys; sys.exit(3)"'
+    main(["-o", "shot.svg", "--hidden", "1", command, "first", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg") == ["first", "❯ first", "from the file"]
+    assert f"pyclishot: {command!r} ended with status 3" in capfd.readouterr().err  # the only word of it: nothing in the picture shows that it failed
 
 
 @pytest.mark.parametrize("end", ["\n", "\r\n", "\r"])
@@ -1564,7 +1639,44 @@ def test_a_directory_that_cannot_be_written_is_found_before_anything_runs(tmp_pa
             ),
             "",
         ),
+        # next to a command too, what is wrong in a file is told, not the refusal of a window that has files and commands
+        (["-o", "x.png", "-f", "comments.txt", LEAVE_A_TRACE], 2, "comments.txt lists no command"),
+        (["-o", "x.png", "-f", "commands.txt", LEAVE_A_TRACE], 2, "commands.txt, line 3: @more.txt must come right after the command whose output it holds"),
+        (
+            ["-o", "x.png", "-f", "colors.ansi", LEAVE_A_TRACE],
+            (
+                "pyclishot: error: colors.ansi is not a file of commands: it has control characters, as a saved output has. "
+                "To draw it as the output of a command, write the command then @colors.ansi"
+            ),
+            "",
+        ),
         (["-o", "x.png", LEAVE_A_TRACE, "cmd", "@missing.txt"], "pyclishot: error: cannot read missing.txt: No such file or directory", ""),
+        # the commands that run and are not drawn
+        (["-o", "x.png", "--hidden", "0", LEAVE_A_TRACE], 2, f"argument --hidden: {HIDDEN}'0'"),
+        (["-o", "x.png", "--hidden", "1,0", LEAVE_A_TRACE, LEAVE_A_TRACE], 2, f"argument --hidden: {HIDDEN}'1,0'"),
+        (["-o", "x.png", "--hidden", "1,,2", LEAVE_A_TRACE, LEAVE_A_TRACE, LEAVE_A_TRACE], 2, f"argument --hidden: {HIDDEN}'1,,2'"),
+        (["-o", "x.png", "--hidden", "1-2", LEAVE_A_TRACE, LEAVE_A_TRACE, LEAVE_A_TRACE], 2, f"argument --hidden: {HIDDEN}'1-2'"),
+        (["-o", "x.png", "--hidden", "", LEAVE_A_TRACE], 2, f"argument --hidden: {HIDDEN}''"),
+        (["-o", "x.png", "--hidden", "1,3", LEAVE_A_TRACE, LEAVE_A_TRACE], 2, "--hidden 3: there is no command 3, the last one is the command 2"),
+        (["-o", "x.png", "--hidden", "1", LEAVE_A_TRACE], 2, "--hidden hides every command: a window draws one command at least"),
+        (["-o", "x.png", "--hidden", "1", "-t", "only", LEAVE_A_TRACE], 2, "--hidden hides every command: a window draws one command at least"),
+        # a window in the middle whose two commands are hidden: the refusal looks at every window, and at every number
+        (
+            ["-o", "x.png", "--hidden", "2,3", "-t", "one", LEAVE_A_TRACE, "-t", "two", LEAVE_A_TRACE, LEAVE_A_TRACE, "-t", "three", LEAVE_A_TRACE],
+            2,
+            "--hidden hides every command of the window 'two': a window draws one command at least",
+        ),
+        # the command that has an @FILE is the only hidden one, then neither the first nor the last of the hidden ones
+        (
+            ["-o", "x.png", "--hidden", "2", LEAVE_A_TRACE, "cmd", "@saved.txt"],
+            2,
+            "--hidden 2 hides 'cmd', and @saved.txt holds its output: this command would not run, and would not be drawn",
+        ),
+        (
+            ["-o", "x.png", "--hidden", "1,2,4", LEAVE_A_TRACE, "cmd", "@saved.txt", LEAVE_A_TRACE, LEAVE_A_TRACE],
+            2,
+            "--hidden 2 hides 'cmd', and @saved.txt holds its output: this command would not run, and would not be drawn",
+        ),
         (["-o", "missing/x.png", LEAVE_A_TRACE], "pyclishot: error: cannot write {}: missing is not a directory".format(Path("missing/x.svg")), ""),
         (
             ["-o", "x.png", "--scale", "50", "cmd", GIT_OUTPUT],
