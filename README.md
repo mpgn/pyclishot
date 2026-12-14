@@ -128,6 +128,24 @@ pyclishot -o git-hidden-solarized-light.png --theme solarized --light --git-bran
 
 Each picture draws the two `git log` only. The two `git checkout` ran and are not in it: the prompt of the second `git log` has the branch that the first `git checkout` went to. More in the documentation: [the git branch in the prompt](https://www.pyclishot.wiki/the-window/git-branch), [a command that runs and is not drawn](https://www.pyclishot.wiki/the-commands/hidden-commands).
 
+## Documentation
+
+[pyclishot.wiki](https://www.pyclishot.wiki) has a page for each of these:
+
+| To | Read |
+| --- | --- |
+| Give the commands in a file, with `-f` | [Commands from a file](https://www.pyclishot.wiki/the-commands/commands-from-a-file) |
+| Draw the first lines or the last ones of a long output | [A smaller picture](https://www.pyclishot.wiki/the-commands/smaller-picture) |
+| Know how wide the window gets | [Long lines](https://www.pyclishot.wiki/the-commands/long-lines) |
+| Draw with the colors of your terminal | [The colors of your terminal](https://www.pyclishot.wiki/the-window/terminal-colors) |
+| Sign a picture with your handle | [Your handle in the title bar](https://www.pyclishot.wiki/the-window/social-handle) |
+| Leave out the title bar or the background | [The title bar](https://www.pyclishot.wiki/the-window/title-bar), [The window alone](https://www.pyclishot.wiki/the-window/no-background) |
+| Know which shell runs a command, what it reads, when it stops | [How a command runs](https://www.pyclishot.wiki/reference/how-a-command-runs) |
+| Know what is drawn of progress bars, colors and wide characters | [How the output is drawn](https://www.pyclishot.wiki/reference/how-the-output-is-drawn) |
+| Know what `pyclishot` does not draw, and what differs on Windows | [Limits](https://www.pyclishot.wiki/reference/limits) |
+
+The files of all the pictures of this page are in [`examples/`](https://github.com/mpgn/pyclishot/tree/main/examples).
+
 ## Options
 
 | Option | Effect |
@@ -151,24 +169,6 @@ Each picture draws the two `git log` only. The two `git checkout` ran and are no
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |
-
-## Documentation
-
-[pyclishot.wiki](https://www.pyclishot.wiki) has a page for each of these:
-
-| To | Read |
-| --- | --- |
-| Give the commands in a file, with `-f` | [Commands from a file](https://www.pyclishot.wiki/the-commands/commands-from-a-file) |
-| Draw the first lines or the last ones of a long output | [A smaller picture](https://www.pyclishot.wiki/the-commands/smaller-picture) |
-| Know how wide the window gets | [Long lines](https://www.pyclishot.wiki/the-commands/long-lines) |
-| Draw with the colors of your terminal | [The colors of your terminal](https://www.pyclishot.wiki/the-window/terminal-colors) |
-| Sign a picture with your handle | [Your handle in the title bar](https://www.pyclishot.wiki/the-window/social-handle) |
-| Leave out the title bar or the background | [The title bar](https://www.pyclishot.wiki/the-window/title-bar), [The window alone](https://www.pyclishot.wiki/the-window/no-background) |
-| Know which shell runs a command, what it reads, when it stops | [How a command runs](https://www.pyclishot.wiki/reference/how-a-command-runs) |
-| Know what is drawn of progress bars, colors and wide characters | [How the output is drawn](https://www.pyclishot.wiki/reference/how-the-output-is-drawn) |
-| Know what `pyclishot` does not draw, and what differs on Windows | [Limits](https://www.pyclishot.wiki/reference/limits) |
-
-The files of all the pictures of this page are in [`examples/`](https://github.com/mpgn/pyclishot/tree/main/examples).
 
 ## Development
 
