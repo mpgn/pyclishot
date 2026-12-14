@@ -74,22 +74,6 @@ pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
 
 A theme is a look, and nothing more: the command still runs in your own shell. More in the documentation: [a light window](https://www.pyclishot.wiki/the-window/light-window), [each theme with its picture](https://www.pyclishot.wiki/the-window/themes), [the colors of your own terminal](https://www.pyclishot.wiki/the-window/terminal-colors).
 
-### Draw an output you saved
-
-To draw an output without running its command, put `@` and the name of the file that holds the output after the command:
-
-```bash
-pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
-    --highlight ghcr.io/pennyw0rth/netexec \
-    "docker pull ghcr.io/pennyw0rth/netexec" @pull.txt \
-    "docker run --rm -it -v nxc:/root/.nxc ghcr.io/pennyw0rth/netexec" @run.ansi
-```
-
-<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/docker/docker.png"
-     width="100%" alt="A docker pull and a docker run drawn in one window by pyclishot">
-
-Use this for a command you cannot run again, for an output that comes from another machine, or to edit the output first. The documentation tells [how to save an output with its colors](https://www.pyclishot.wiki/the-commands/saved-output).
-
 ### Several windows in one picture
 
 To show a before and an after, or the same command on two machines, give `-t` several times. Each `-t` after the first one opens a new window under the one before, with that title and the commands that follow it:
@@ -103,30 +87,7 @@ pyclishot -o windows.png \
 <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/windows/windows.png"
      width="100%" alt="Two windows drawn by pyclishot in one picture, one under the other: a pytest run that fails, titled before the fix, then the run that passes, titled after the fix">
 
-More in the documentation: [several windows in one picture](https://www.pyclishot.wiki/the-commands/several-windows).
-
-### The git branch in the prompt, a command that is not drawn
-
-`--git-branch` writes the git branch of the current folder in the prompt. `--hidden` takes the numbers of the commands that only prepare what the next one shows: they run in their turn, and the picture has no line of them. Here are four commands drawn in two windows, then the same four in one window of another theme:
-
-```bash
-pyclishot -o git-hidden.png --git-branch --hidden 2,4 \
-    -t "before the fix" "git log --oneline -2" "git checkout -q fix/smb-kerberos" \
-    -t "after the fix" "git log --oneline -2" "git checkout -q main"
-
-pyclishot -o git-hidden-solarized-light.png --theme solarized --light --git-branch --hidden 2,4 \
-    "git log --oneline -2" "git checkout -q fix/smb-kerberos" \
-    "git log --oneline -2" "git checkout -q main"
-```
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-hidden.png"
-       width="49%" alt="Two windows drawn by pyclishot in one picture, titled before the fix and after the fix: git log on the branch main, then git log on the branch fix/smb-kerberos, with no line of git checkout">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-hidden-solarized-light.png"
-       width="49%" alt="The same two git log commands drawn by pyclishot in one light window of the Solarized theme: the prompt of the first one has the branch main, the prompt of the second one the branch fix/smb-kerberos">
-</p>
-
-Each picture draws the two `git log` only. The two `git checkout` ran and are not in it: the prompt of the second `git log` has the branch that the first `git checkout` went to. More in the documentation: [the git branch in the prompt](https://www.pyclishot.wiki/the-window/git-branch), [a command that runs and is not drawn](https://www.pyclishot.wiki/the-commands/hidden-commands).
+`@before.ansi` is a saved output: the command before it is drawn with what the file holds, and does not run. More in the documentation: [several windows in one picture](https://www.pyclishot.wiki/the-commands/several-windows), [draw an output you saved](https://www.pyclishot.wiki/the-commands/saved-output).
 
 ## Documentation
 
@@ -134,6 +95,9 @@ Each picture draws the two `git log` only. The two `git checkout` ran and are no
 
 | To | Read |
 | --- | --- |
+| Draw an output without running its command, with `@FILE` | [Draw an output you saved](https://www.pyclishot.wiki/the-commands/saved-output) |
+| Run a command and leave it out of the picture, with `--hidden` | [A command that runs and is not drawn](https://www.pyclishot.wiki/the-commands/hidden-commands) |
+| Write the git branch in the prompt, with `--git-branch` | [The git branch in the prompt](https://www.pyclishot.wiki/the-window/git-branch) |
 | Give the commands in a file, with `-f` | [Commands from a file](https://www.pyclishot.wiki/the-commands/commands-from-a-file) |
 | Draw the first lines or the last ones of a long output | [A smaller picture](https://www.pyclishot.wiki/the-commands/smaller-picture) |
 | Know how wide the window gets | [Long lines](https://www.pyclishot.wiki/the-commands/long-lines) |
