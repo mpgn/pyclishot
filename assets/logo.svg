@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 1254 1254" role="img" aria-label="pyclishot — Instantané">
+  <defs>
+    <path id="paper" d="M273 143 1060 237Q1088 240 1084 265L972 1108Q969 1137 941 1134L157 1050Q129 1047 133 1020L244 167Q247 140 273 143Z"/>
+    <clipPath id="frame"><use href="#paper"/></clipPath>
+  </defs>
+  <use href="#paper" fill="#FCF0D8"/>
+  <g clip-path="url(#frame)">
+    <path fill="#FF9913" d="M575 1099 908 885 981 899 688 1117Z"/>
+    <path fill="#FA5A5C" d="M629 1112 1007 887 1005 949 725 1123Z"/>
+    <path fill="#708BEF" d="M705 1115 1008 933 1007 995 799 1135Z"/>
+    <path fill="#7BE4B1" d="M785 1117 1004 986 1002 1038 854 1128Z"/>
+    <path fill="#030F30" d="M290 197 1031 283 951 896 205 822Z"/>
+    <path fill="#35E257" d="M349 356 614 517 610 570 313 705 322 617 504 536 340 435ZM596 665 891 678 884 740 590 727Z"/>
+  </g>
+  <use href="#paper" fill="none" stroke="#07162A" stroke-width="14" stroke-linejoin="round"/>
+</svg>
