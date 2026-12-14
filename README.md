@@ -43,8 +43,10 @@ pyclishot -o git.png "git log --oneline --graph -8"
 
 This runs `git log` and writes two files: `git.png`, the picture below, and `git.svg`.
 
-<img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git.png"
-     width="70%" alt="The output of git log drawn by pyclishot">
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git.png"
+       width="70%" alt="The output of git log drawn by pyclishot">
+</p>
 
 The command runs in a terminal of its own, so it prints its colors as it does on your screen. You see its output while it runs. If it asks a question you can answer, and Ctrl-C stops the command, not `pyclishot`: the picture shows what was printed until then.
 
