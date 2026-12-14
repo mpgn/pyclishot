@@ -35,7 +35,7 @@ SOURCE_DATE_EPOCH=43168340017 pyclishot -o git-exegol.png --theme exegol "git lo
 # git with a name in the place of the branch: git is not asked, so that the picture is the same on any branch
 pyclishot -o git-branch-custom.png --git-branch-custom main "git log --oneline --graph -8" @git.ansi
 
-# git-branch.png, the picture of --git-branch in the main README, is not drawn from a saved output: git tells the branch before
+# git-branch.png, the picture of --git-branch in the documentation, is not drawn from a saved output: git tells the branch before
 # each command, and two of its commands change it. It was drawn once, in a repository that has these two branches: the tests do not draw it again
 pyclishot -o git-branch.png --git-branch "git log --oneline -2" "git checkout -q fix/smb-kerberos" "git log --oneline -2" "git checkout -q main"
 
