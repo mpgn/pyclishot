@@ -1,0 +1,13 @@
+[1mdiff --git a/hello.py b/hello.py[m
+[1mindex b9e829d..2dd1737 100644[m
+[1m--- a/hello.py[m
+[1m+++ b/hello.py[m
+[36m@@ -1,5 +1,5 @@[m
+[31m-def greet(name):[m
+[31m-    print("hello", name)[m
+[32m+[m[32mdef greet(name, punctuation="!"):[m[41m   [m
+[32m+[m[32m    print("hello", name + punctuation)[m
+ [m
+ [m
+[31m-greet("world")[m
+[32m+[m[32mgreet("world")[m[41m  [m

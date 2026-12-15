@@ -7,7 +7,28 @@ from itertools import pairwise
 
 from .glyphs import columns, width
 from .svg import Line
-from .theme import ANSI, BLUE, BRANCH, CYAN, DARK, DIM, JOINT, NAME, NUMBER, OPTION, PURPLE, QUOTED, READABLE, WHEN, Style, Theme, contrast, dimmed
+from .theme import (
+    ANSI,
+    BLUE,
+    BRANCH,
+    CYAN,
+    DARK,
+    DIM,
+    JOINT,
+    NAME,
+    NUMBER,
+    OPTION,
+    PURPLE,
+    QUOTED,
+    READABLE,
+    WHEN,
+    Style,
+    Theme,
+    contrast,
+    dimmed,
+    grounded,
+    on_ground,
+)
 
 ROWS = 50  # height of the screen: the one a command is given, and the one a capture is replayed on
 TAB_SIZE = 8
@@ -51,7 +72,9 @@ VARIABLE = re.compile(r"[A-Za-z_]\w*=")  # NAME=value before a command
 NUMERIC = re.compile(r"-?\d+(?:\.\d+)?")
 BEFORE_A_COMMAND = ("sudo", "doas", "pkexec", "command", "builtin", "exec", "noglob", "nocorrect")  # the name of the program comes after it
 
-Cell = tuple[str, str | None, bool]  # character, color (None: default foreground), bold; no character: the second half of a wide one
+# Character, color (None: default foreground), bold; no character: the second half of a wide one. The color of a character that has
+# a background of its own, or that is in reverse video, says both: `on_ground` makes it.
+Cell = tuple[str, str | None, bool]
 BLANK: Cell = (" ", None, False)
 
 
@@ -84,6 +107,7 @@ def palette_color(kind: str, values: Sequence[str], palette: Sequence[str] = ANS
 def runs(cells: Iterable[Cell | None]) -> Line:
     """Group the cells of a line into (text, color, bold) runs, without the blanks that end the line.
 
+    A blank that has a background of its own, or that is in reverse video, is drawn: it is kept, at the end of the line too.
     A wide character takes two cells. When something was written over one of them, the other one shows a blank.
     """
     out: list[tuple[list[str], str | None, bool]] = []
@@ -104,9 +128,9 @@ def runs(cells: Iterable[Cell | None]) -> Line:
         else:
             out.append(([char], color, bold))
     line = [("".join(chars), color, bold) for chars, color, bold in out]
-    while line and not line[-1][0].strip():
+    while line and not line[-1][0].strip() and not grounded(line[-1][1]):
         line.pop()
-    if line:
+    if line and not grounded(line[-1][1]):
         text, color, bold = line[-1]
         line[-1] = (text.rstrip(), color, bold)
     return line
@@ -131,9 +155,14 @@ class Screen:
         self.x = self.y = 0  # the cursor; x == cols when the line is full: the next character starts a new line
         self.last = ""  # the character written just before, for the sequence that repeats it
         self.color: str | None = None
+        # Which of the 16 colors the text has, if it has one of them. A text on a background has the color itself, and not its
+        # name: the names are shades that are read on the window, and two of the 16 have the same one.
+        self.number: int | None = None
+        self.ground: str | None = None  # the background of the text: the number of one of the 16 colors, or "#rrggbb"
+        self.reverse = False  # reverse video: the text has the color of its background, and the background the one of the text
         self.bold = self.dim = False
         self.concealed = False  # what is written takes its place and is not shown: a password that a program echoes
-        self.saved = (0, 0, None, False, False)
+        self.saved = (0, 0, *self.look())
         self.main: tuple | None = None  # the main screen, while the alternate one is shown
         self.kept: tuple | None = None  # the cursor of the main screen, for the mode that puts it back
         self.region = (0, self.rows - 1)  # the first and the last of the rows that scroll: a program can keep the others still
@@ -241,8 +270,14 @@ class Screen:
             del self.lines[y : y - n]
             self.lines[end + n : end + n] = [[] for _ in range(-n)]
 
+    def look(self) -> tuple:
+        """How a text is written now: what a program saves with the cursor, and gets back with it."""
+        return (self.color, self.bold, self.dim, self.number, self.ground, self.reverse)
+
     def write(self, text: str) -> None:
         color, bold = dimmed(self.color) if self.dim else self.color, self.bold
+        if self.ground is not None or self.reverse:
+            color = on_ground(self.color if self.number is None else str(self.number), self.ground, self.reverse, self.dim)
         if self.concealed:
             text = " " * columns(text)
         elif self.graphics[self.shifted]:
@@ -411,10 +446,10 @@ class Screen:
             self.top, self.y = 0, self.y - self.top
 
     def save(self) -> None:
-        self.saved = (self.column(), self.y - self.top, self.color, self.bold, self.dim)
+        self.saved = (self.column(), self.y - self.top, *self.look())
 
     def restore(self) -> None:
-        self.x, row, self.color, self.bold, self.dim = self.saved
+        self.x, row, self.color, self.bold, self.dim, self.number, self.ground, self.reverse = self.saved
         self.y = self.top + row
 
     def alternate(self, on: bool, with_cursor: bool) -> None:
@@ -426,7 +461,7 @@ class Screen:
         row = self.y - self.top
         if on and self.main is None:
             if with_cursor:
-                self.kept = (self.x, row, self.color, self.bold, self.dim)
+                self.kept = (self.x, row, *self.look())
             self.main = (self.lines, self.top)
             self.lines, self.top, self.y = [], 0, row
         elif not on:
@@ -434,11 +469,14 @@ class Screen:
                 self.lines, self.top = self.main
                 self.main = None
             if with_cursor and self.kept:
-                self.x, row, self.color, self.bold, self.dim = self.kept
+                self.x, row, self.color, self.bold, self.dim, self.number, self.ground, self.reverse = self.kept
             self.y = self.top + row
 
     def style(self, params: str) -> None:
-        """Colors, bold and concealed text. Backgrounds, italic, underline and reverse video are read and not drawn."""
+        """The color of a text and the one of its background, bold, dim and concealed text, reverse video.
+
+        Italic, underline and strike are read and not drawn.
+        """
         codes = params.split(";")
         i = 0
         while i < len(codes):
@@ -447,6 +485,13 @@ class Screen:
             n = number(code)
             if n == 0:
                 self.color, self.bold, self.dim, self.concealed = None, False, False, False
+                self.number, self.ground, self.reverse = None, None, False
+            elif n in (7, 27):
+                self.reverse = n == 7
+            elif 40 <= n <= 47 or 100 <= n <= 107:  # the 16 are kept apart: on a background, a bright color is not the plain one
+                self.ground = str(n - 40 if n < 100 else n - 92)
+            elif n == 49:
+                self.ground = None
             elif n in (8, 28):
                 self.concealed = n == 8
             elif n == 1:
@@ -455,12 +500,11 @@ class Screen:
                 self.dim = True
             elif n == 22:
                 self.bold = self.dim = False
-            elif 30 <= n <= 37:
-                self.color = self.palette[n - 30]
-            elif 90 <= n <= 97:
-                self.color = self.palette[n - 82]
+            elif 30 <= n <= 37 or 90 <= n <= 97:
+                self.number = n - 30 if n < 90 else n - 82
+                self.color = self.palette[self.number]
             elif n == 39:
-                self.color = None
+                self.color = self.number = None
             elif n in (38, 48, 58):  # a color of the text, of the background or of the underline, with the values that say which
                 if inner:  # 38:5:N, 38:2:R:G:B or 38:2:colorspace:R:G:B
                     kind, *values = inner.split(":")
@@ -470,8 +514,12 @@ class Screen:
                     size = {"5": 1, "2": 3}.get(kind, 0)
                     values = codes[i + 1 : i + 1 + size]
                     i += 1 + size
-                if n == 38 and (color := palette_color(kind, values, self.palette)):
-                    self.color = color
+                color = palette_color(kind, values, self.palette)
+                one_of_16 = number(values[0]) if color and kind == "5" and number(values[0]) < 16 else None
+                if n == 38 and color:
+                    self.color, self.number = color, one_of_16
+                elif n == 48 and color:
+                    self.ground = color if one_of_16 is None else str(one_of_16)
 
 
 def collapse_layers(lines: list[Line]) -> list[Line]:
@@ -493,7 +541,7 @@ def collapse_layers(lines: list[Line]) -> list[Line]:
 
 
 def recolor(segs: Line, rules: Iterable[tuple[re.Pattern[str], str]]) -> Line:
-    """Color the matches of each (regex, color) rule, inside uncolored runs only."""
+    """Color the matches of each (regex, color) rule, inside uncolored runs only: a run that has a background of its own is not one."""
     for rx, color in rules:
         new: Line = []
         for t, c, b in segs:

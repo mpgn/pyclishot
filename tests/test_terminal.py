@@ -34,6 +34,7 @@ from pyclishot.theme import (
     WHEN,
     WHITE,
     YELLOW,
+    on_ground,
     recolored,
 )
 
@@ -406,8 +407,8 @@ def test_a_dim_text_keeps_its_color_and_its_weight_until_it_is_no_longer_dim():
 def test_codes_after_a_color_are_read():
     assert output_lines("\x1b[38;5;203;1mtext", 120) == [[("text", "#ff5f5f", True)]]
     assert output_lines("\x1b[38;2;1;2;3;1mtext", 120) == [[("text", "#010203", True)]]
-    assert output_lines("\x1b[48;5;22;31mtext", 120) == [[("text", RED, False)]]
-    assert output_lines("\x1b[48;2;1;2;3;1mtext", 120) == [[("text", None, True)]]
+    assert output_lines("\x1b[48;5;22;31mtext", 120) == [[("text", on_ground("1", "#005f00"), False)]]
+    assert output_lines("\x1b[48;2;1;2;3;1mtext", 120) == [[("text", on_ground(None, "#010203"), True)]]
     assert output_lines("\x1b[58:5:9;4:3;32mtext", 120) == [[("text", GREEN, False)]]  # underline color and style
 
 
@@ -415,9 +416,103 @@ def test_default_foreground_code_gives_the_default_color():
     assert output_lines("\x1b[31mred\x1b[39m plain", 120) == [[("red", RED, False), (" plain", None, False)]]
 
 
-def test_background_and_other_styles_are_ignored():
-    assert output_lines("\x1b[41mtext\x1b[0m", 120) == [[("text", None, False)]]
-    assert output_lines("\x1b[3;4;7;9mtext\x1b[0m", 120) == [[("text", None, False)]]
+def test_italic_underline_and_strike_are_ignored():
+    assert output_lines("\x1b[3;4;9mtext\x1b[0m", 120) == [[("text", None, False)]]
+    assert output_lines("\x1b[4:3;53;58;5;9mtext\x1b[23;24;29;55;59m", 120) == [[("text", None, False)]]
+
+
+def test_a_text_keeps_the_background_that_a_program_gives_it():
+    red, green = on_ground(None, "1"), on_ground("0", "2")
+    assert output_lines("\x1b[41mtext\x1b[0m plain", 120) == [[("text", red, False), (" plain", None, False)]]
+    assert output_lines("\x1b[42;30m PASS \x1b[49m 12 tests\x1b[39m done", 120) == [
+        [(" PASS ", green, False), (" 12 tests", DIM, False), (" done", None, False)]
+    ]
+    assert on_ground("0", "2") == "on 2 0" and on_ground(None, "1") == "on 1 default"  # what the color of such a text says
+    # a color of the text that comes after the background, and one that comes before it
+    assert output_lines("\x1b[41m\x1b[32mtext", 120) == output_lines("\x1b[32m\x1b[41mtext", 120) == [[("text", on_ground("2", "1"), False)]]
+
+
+def test_a_text_on_a_background_has_one_of_the_16_colors_and_not_its_shade():
+    # with no background, black and bright black are the same gray, and white is the color of the text: these shades are read on the window
+    assert output_lines("\x1b[30ma\x1b[90mb\x1b[37mc\x1b[97md", 120) == [[("ab", DIM, False), ("c", FG, False), ("d", WHITE, False)]]
+    line = output_lines("\x1b[44m\x1b[30ma\x1b[90mb\x1b[37mc\x1b[97md\x1b[39me", 120)[0]
+    assert line == [(char, on_ground(text, "4"), False) for char, text in zip("abcde", ("0", "8", "7", "15", None), strict=True)]
+    # the 16 backgrounds too: the bright ones are not the plain ones
+    line = output_lines("\x1b[40ma\x1b[100mb\x1b[47mc\x1b[107md\x1b[41me\x1b[101mf", 120)[0]
+    assert line == [(char, on_ground(None, ground), False) for char, ground in zip("abcdef", ("0", "8", "7", "15", "1", "9"), strict=True)]
+    # a color among 256 or more takes the place of the one of the 16, and one of the 16 takes its place again
+    line = output_lines("\x1b[41;31ma\x1b[38;5;196mb\x1b[31mc\x1b[38;2;1;2;3md", 120)[0]
+    assert line == [(char, on_ground(text, "1"), False) for char, text in zip("abcd", ("1", "#ff0000", "1", "#010203"), strict=True)]
+
+
+def test_one_of_the_256_colors_under_16_is_the_color_of_that_number():
+    assert output_lines("\x1b[48;5;9;38;5;15mtext", 120) == output_lines("\x1b[101;97mtext", 120) == [[("text", on_ground("15", "9"), False)]]
+    assert output_lines("\x1b[48:5:9mtext", 120) == output_lines("\x1b[48;5;009mtext", 120) == [[("text", on_ground(None, "9"), False)]]
+    # the others are drawn as they are, and so is a color that gives its red, its green and its blue
+    assert output_lines("\x1b[48;5;16;38;5;231mtext", 120) == [[("text", on_ground("#ffffff", "#000000"), False)]]
+    assert output_lines("\x1b[48:2::1:2:3mtext", 120) == output_lines("\x1b[48;2;1;2;3mtext", 120) == [[("text", on_ground(None, "#010203"), False)]]
+    assert output_lines("\x1b[48;5;300mtext", 120) == output_lines("\x1b[48;2;1;2mtext", 120) == [[("text", None, False)]]  # not a color
+
+
+def test_reverse_video_is_kept_with_the_colors_that_it_swaps():
+    assert output_lines("\x1b[7m top \x1b[27m after", 120) == [[(" top ", on_ground(None, None, reverse=True), False), (" after", None, False)]]
+    assert output_lines("\x1b[1;31;7m FAIL \x1b[0m test", 120) == [[(" FAIL ", on_ground("1", None, reverse=True), True), (" test", None, False)]]
+    assert output_lines("\x1b[7;30;42mtext", 120) == [[("text", on_ground("0", "2", reverse=True), False)]]
+    assert on_ground("1", None, reverse=True) == "on default reversed 1"
+
+
+def test_a_blank_that_has_a_background_is_kept_at_the_end_of_a_line():
+    red, reverse = on_ground(None, "1"), on_ground(None, None, reverse=True)
+    assert output_lines("+new\x1b[41m   \x1b[m", 120) == [[("+new", None, False), ("   ", red, False)]]  # what git shows of blanks that end a line
+    assert output_lines("\x1b[7mtop - 12:00  \x1b[m", 120) == [[("top - 12:00  ", reverse, False)]]  # a title that a program pads to the edge
+    assert output_lines("\x1b[41m a \x1b[m   \n\x1b[41m\x1b[m  ", 120) == [[(" a ", red, False)]]  # the other blanks are still dropped
+    assert output_lines("a\x1b[41m  \x1b[m  \x1b[41m \x1b[m ", 120) == [[("a", None, False), ("  ", red, False), ("  ", None, False), (" ", red, False)]]
+
+
+def test_a_dim_or_concealed_text_keeps_its_background():
+    assert output_lines("\x1b[2;37;44mdim\x1b[22mplain", 120) == [[("dim", on_ground("7", "4", dim=True), False), ("plain", on_ground("7", "4"), False)]]
+    assert on_ground("7", "4", dim=True) == "on 4 dim 7"
+    assert output_lines("\x1b[41;8msecret\x1b[28m shown", 120) == [[("       shown", on_ground(None, "1"), False)]]
+
+
+def test_an_accent_goes_with_its_letter_on_the_background_of_the_letter():
+    red = on_ground(None, "1")
+    assert output_lines("\x1b[41me\u0301\x1b[m", 120) == [[("e\u0301", red, False)]]
+    assert output_lines("\x1b[41me\x1b[m\u0301x", 120) == [[("e\u0301", red, False), ("x", None, False)]]
+    assert output_lines("e\x1b[41m\u0301x", 120) == [[("e\u0301", None, False), ("x", red, False)]]
+    assert output_lines("\x1b[41m日本\x1b[m語", 120) == [[("日本", red, False), ("語", None, False)]]
+
+
+def test_a_link_on_a_background_keeps_the_color_that_the_program_gave_it():
+    blue = on_ground(None, "4")
+    assert output_lines("\x1b[44m https://a.example \x1b[m https://b.example @you", 120) == [
+        [(" https://a.example ", blue, False), (" ", None, False), ("https://b.example", BLUE, False), (" ", None, False), ("@you", PURPLE, False)]
+    ]
+
+
+def test_the_background_is_saved_and_put_back_with_the_cursor():
+    red, green = on_ground(None, "1"), on_ground("0", "2", reverse=True)
+    assert output_lines("\x1b[41m\x1b7\x1b[0mab\x1b8c", 120) == [[("c", red, False), ("b", None, False)]]
+    assert output_lines("\x1b[7;30;42m\x1b[s\x1b[0mab\x1b[uc", 120) == [[("c", green, False), ("b", None, False)]]
+    # a full-screen program gives the first screen back with its cursor and what it wrote with
+    assert output_lines("\x1b[41m\x1b[?1049h\x1b[0;42mfull\x1b[?1049lback\x1b[0m end", 120) == [[("back", red, False), (" end", None, False)]]
+    with_all = on_ground("1", None, reverse=True)  # the color that a text has on a background, and reverse video, come back too
+    assert output_lines("\x1b[7;31m\x1b[?1049h\x1b[0mfull\x1b[?1049lback", 120) == [[("back", with_all, False)]]
+    assert output_lines("\x1b[41m\x1bcafter", 120) == [[("after", None, False)]]  # a full reset
+    assert output_lines("\x1b[7m\x1bcafter", 120) == [[("after", None, False)]]
+
+
+def test_a_screen_with_the_colors_of_a_terminal_keeps_the_numbers_on_a_background():
+    colors = [f"#0000{n:02x}" for n in range(16)]
+    assert output_lines("\x1b[31mtext", 120, palette=colors) == [[("text", "#000001", False)]]
+    assert output_lines("\x1b[31;42mtext", 120, palette=colors) == [[("text", on_ground("1", "2"), False)]]  # the theme has these colors too
+    assert output_lines("\x1b[38;5;1;48;5;2mtext", 120, palette=colors) == [[("text", on_ground("1", "2"), False)]]
+
+
+def test_the_lines_that_are_kept_of_an_output_keep_their_backgrounds():
+    red = on_ground(None, "1")
+    raw = "\x1b[41mone\x1b[m\ntwo\nthree\n\x1b[41mfour\x1b[m\n"
+    assert window([("show", raw)], head=1, tail=1)[1:] == [[("one", red, False)], [("…", DIM, False)], [("four", red, False)]]
 
 
 def test_a_color_stays_on_across_lines_until_reset():

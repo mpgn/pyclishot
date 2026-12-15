@@ -1,7 +1,7 @@
 """Colors and geometry of the rendered terminal window."""
 
 import colorsys
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 # The colors that a text can have. A screen keeps their names, and each theme has its own shade of them.
@@ -33,6 +33,15 @@ BRANCH = "{branch}"
 # the color nearer to the one of its window: FADE of the way there, or less far, so that the text keeps a contrast of READABLE with the window.
 DIMMED = "dim "
 FADE = 1 / 3
+# A program can give a text a background of its own, and swap the two in reverse video. The color of such a text is one value that
+# says both: "on <background>[ reversed][ dim] <text>". Each of the two is DEFAULT, the number of one of the 16 colors of a terminal,
+# or "#rrggbb". The value starts with the background, so that what takes it for a plain color fails: one that would start with the
+# text could be read as that color alone, and drawn black without a word.
+ON = "on "
+DEFAULT, REVERSED = "default", "reversed"
+# On a background, the black and the white of a terminal are what their names say, and its two grays are between them. On the window
+# they are the shades of a theme: there a black text is drawn in gray, so that it can be read.
+BLACK, SILVER, GRAY, PURE_WHITE = "#000000", "#c0c0c0", "#808080", "#ffffff"
 READABLE = 3
 EASY = 7  # the contrast of a text that is easy to read, as the title of each theme is in its bar
 
@@ -63,6 +72,20 @@ def mixed(color: str, other: str, part: float) -> str:
 def dimmed(color: str | None) -> str:
     """The color of a dim text that had that color. A dim text of the default foreground is gray, as one that had no color."""
     return DIM if color in (None, FG, DIM) else DIMMED + color
+
+
+def grounded(color: str | None) -> bool:
+    """Whether a color says the background of its text too, or that the two are swapped: a blank of that color is not an empty one."""
+    return color is not None and color.startswith(ON)
+
+
+def on_ground(text: str | None, ground: str | None, reverse: bool = False, dim: bool = False) -> str:
+    """The color of a text that has a background of its own: None for one of the two is the default color.
+
+    The text and the background are numbers of the 16 colors, or "#rrggbb". With `reverse` the two are swapped when they are drawn,
+    and a `dim` text is drawn nearer to its background.
+    """
+    return " ".join([ON.strip(), ground or DEFAULT, *[REVERSED] * reverse, *[DIMMED.strip()] * dim, text or DEFAULT])
 
 
 def faded(color: str, window: str) -> str:
@@ -136,12 +159,65 @@ class Theme:
     # The 16 colors of a terminal, "#rrggbb" each, when the window has them: a program that asks for one of the 16 gets that one,
     # as it is. None: the 16 are the names of ANSI, and each has the shade of the theme.
     palette: tuple[str, ...] | None = None
+    # The 16 colors of a terminal for the background of a text and for a text that has one, when a terminal gave them. None: the
+    # ones that `sixteen` makes from the shades.
+    grounds: tuple[str, ...] | None = None
+    # Which of the 16 colors the terminal did not give, when a terminal gave the others: these are the ones of the theme
+    lent: frozenset[int] = frozenset()
+
+    @property
+    def sixteen(self) -> tuple[str, ...]:
+        """The 16 colors for the background of a text, and for a text that has one: there black is black, and white is white.
+
+        The shades are made to be read on the window, where a black text would not be. The six colors keep their shade, so that a
+        red background has the red of the theme, and bright or not they have one shade, as the texts have.
+        """
+        six = tuple(self.shades[name] for name in ANSI[1:7])
+        return self.grounds or (BLACK, *six, SILVER, GRAY, *six, PURE_WHITE)
+
+    def both(self, color: str) -> tuple[str, str]:
+        """What a text that has a background of its own is drawn with, then what its background is drawn with.
+
+        In reverse video the two are found as they are without it, then swapped: the default background is the window. In a theme,
+        a text that is hard to read on its background is drawn in black or in white, the one that is easier to read there: a text
+        that a theme draws light is made for its window, not for one of its colors. The colors of a terminal are drawn as they
+        are, and so are those that a program chose among 256 or more: a picture shows what that terminal shows. A pair that has
+        one of the colors that the terminal did not give is not one that it shows, and is made easy to read as in a theme.
+
+        A dim text is drawn nearer to its background. In reverse video the dim color is still the one of the text, which is then
+        behind: the text that is read there is not dim.
+        """
+        _, ground, *flags, text = color.split(" ")
+        dim, reverse = DIMMED.strip() in flags, REVERSED in flags
+        if ground == DEFAULT:  # reverse video alone: the text has the color that it has on the window
+            plain = None if text == DEFAULT else (self.palette or ANSI)[int(text)] if text.isdigit() else text
+            ink, behind = self.shade(dimmed(plain) if dim else plain), self.window
+        else:
+            behind = self.sixteen[int(ground)] if ground.isdigit() else ground
+            ink = self.shades[FG] if text == DEFAULT else self.sixteen[int(text)] if text.isdigit() else text
+            if dim and reverse:
+                ink = faded(ink, behind)
+        if reverse:
+            ink, behind = behind, ink
+        of_the_theme = self.palette is None or any(part.isdigit() and int(part) in self.lent for part in (text, ground))
+        if of_the_theme and not text.startswith("#") and not ground.startswith("#") and contrast(ink, behind) < READABLE:
+            ink = max(BLACK, PURE_WHITE, key=lambda strong: contrast(strong, behind))
+        if dim and not reverse and ground != DEFAULT:
+            ink = faded(ink, behind)
+        return ink, behind
+
+    def ground(self, color: str | None) -> str | None:
+        """What is drawn behind a text of that color: None for a text that has no background of its own, which shows the window."""
+        return self.both(color)[1] if grounded(color) else None
 
     def shade(self, color: str | None) -> str:
         """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb".
 
-        After DIMMED, the color is the one of a dim text: it is drawn nearer to the color of the window.
+        After DIMMED, the color is the one of a dim text: it is drawn nearer to the color of the window. A color that says the
+        background of its text too is drawn as `both` tells.
         """
+        if grounded(color):
+            return self.both(color)[0]
         color = color or FG
         if color.startswith(DIMMED):
             return faded(self.shade(color[len(DIMMED) :]), self.window)
@@ -429,8 +505,12 @@ def light(foreground: str, background: str) -> bool:
     return brightness(background) > brightness(foreground)
 
 
-def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[str]) -> Theme:
+def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[str], grounds: Sequence[str] | None = None, lent: Iterable[int] = ()) -> Theme:
     """The theme with the colors of a terminal: the color of its text, the one of its window, and its 16 colors, "#rrggbb" each.
+
+    `grounds` gives the 16 colors for the background of a text and for a text that has one, when they are not `colors`: a color
+    that the terminal did not give has the shade of a theme in `colors`, which is made for a text on the window. `lent` tells
+    which of the 16 these are: a text on a background is made easy to read when one of the two is such a color.
 
     The title bar, the buttons and the prompt stay the ones of `theme`. The text is drawn with the colors of the terminal as they are,
     one that is hard to read there too: a picture shows what that terminal shows. A terminal has no color for what pyclishot draws
@@ -463,6 +543,8 @@ def recolored(theme: Theme, foreground: str, background: str, colors: Sequence[s
         separator=separator,
         brightest=1,
         palette=tuple(colors),
+        grounds=tuple(grounds or colors),
+        lent=frozenset(lent),
     )  # fmt: skip
 
 
