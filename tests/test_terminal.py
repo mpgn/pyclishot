@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from pyclishot.terminal import ROWS, Screen, dated, output_lines, prompt_line, prompt_of, typed, window, windows
+from pyclishot.terminal import ROWS, Prompt, Screen, dated, output_lines, prompt_line, prompt_of, reaches_the_edge, typed, window, windows
 from pyclishot.theme import (
     BASH,
     BLUE,
@@ -955,3 +955,91 @@ def test_a_url_or_a_handle_keeps_the_color_of_the_text_where_the_one_of_the_term
 def test_window_separates_blocks_with_a_blank_line():
     lines = window([("first", "1\n"), ("second", "2\n")])
     assert ["".join(text for text, _, _ in line) for line in lines] == ["❯ first", "1", "", "❯ second", "2"]
+
+
+def drew(raw, cols=40):
+    """The prompt that a shell draws when it writes `raw` on a screen `cols` columns wide: what it shows, and where it leaves the cursor."""
+    screen = Screen(cols)
+    screen.feed(raw)
+    return Prompt([list(line) for line in screen.lines], screen.y, screen.x)
+
+
+def texts(lines):
+    return ["".join(text for text, _, _ in line) for line in lines]
+
+
+A_DAY = datetime(2026, 12, 10, 9, 26, 28, tzinfo=UTC)
+CLOCK = "$ \x1b[1;33H12:00:00\x1b[1;3H"  # a prompt with the time at the right end of a screen of 40 columns, and the cursor back after the "$ "
+
+
+def test_a_command_is_typed_at_the_cursor_of_the_prompt_that_a_shell_drew():
+    shell = drew("\x1b[32mme\x1b[0m in \x1b[44m dir \x1b[0m\r\n$ ")
+    lines = window([("ls -l", "file\n", A_DAY, "", shell)], ["-l"], cols=40)
+    first = [("me", GREEN, False), (" in ", None, False), (" dir ", on_ground(None, "4"), False)]
+    assert lines == [first, [("$ ", None, False), ("ls ", WHITE, True), ("-l", CYAN, True)], [("file", None, False)]]
+    # the command is written as the terminal of the theme writes one: here the shell of Kali colors the name of a program
+    assert window([("ls -l", "", A_DAY, "", shell)], cols=40, theme=KALI)[1] == [
+        ("$ ", None, False),
+        ("ls", GREEN, False),
+        (" ", None, False),
+        ("-l", GREEN, False),
+    ]
+    # a block that brings no prompt of a shell has the one of the theme, and one that is told none is such a block
+    assert window([("ls", "", A_DAY, "", None)]) == window([("ls", "")]) == [[("❯ ", GREEN, True), ("ls", WHITE, True)]]
+    assert texts(window([("a", "1\n", A_DAY, "", shell), ("b", "2\n")], cols=40)) == ["me in  dir ", "$ a", "1", "", "❯ b", "2"]
+
+
+def test_what_a_prompt_writes_last_does_not_reach_the_command():
+    # a prompt that ends dim, on a red background: a terminal would write the command so, and pyclishot writes the command itself
+    assert window([("ls", "", A_DAY, "", drew("\x1b[2;41m$ "))], cols=40) == [[("$ ", on_ground(None, "1", dim=True), False), ("ls", WHITE, True)]]
+    assert window([("ls", "", A_DAY, "", drew("\x1b[7;1m>\x1b[8m "))], cols=40)[0][-1] == ("ls", WHITE, True)  # reverse video, then concealed
+
+
+def test_a_command_is_typed_where_the_cursor_is_and_not_where_the_text_ends():
+    assert texts(window([("ls", "", A_DAY, "", drew("日本 $ "))], cols=40)) == ["日本 $ ls"]  # after two wide characters
+    assert texts(window([("ls", "", A_DAY, "", drew("status line\r\n"))], cols=40)) == ["status line", "ls"]  # on a line of its own
+    assert texts(window([("ls", "", A_DAY, "", drew("\r\n\r\n> "))], cols=40)) == ["", "", "> ls"]  # the lines are drawn as they are given
+    assert texts(window([("ls", "", A_DAY, "", drew("one\r\n$ \r\nunder\x1b[2;3H"))], cols=40)) == ["one", "$ ls", "under"]  # a line under the cursor
+
+
+def test_what_a_prompt_shows_at_the_right_stays_until_the_command_reaches_it():
+    shell = drew(CLOCK)
+
+    def typed_as(command):
+        return texts(window([(command, "", A_DAY, "", shell)], cols=40))
+
+    assert typed_as("ls") == ["$ ls" + " " * 28 + "12:00:00"]
+    assert typed_as("c" * 29) == ["$ " + "c" * 29 + " 12:00:00"]  # one blank is left between the two
+    assert typed_as("c" * 30) == ["$ " + "c" * 30]  # the command touches it: a shell takes it away
+    assert typed_as("c" * 50) == ["$ " + "c" * 38, "c" * 12]  # and a command that has no room goes on at the next line
+    # what is under the line of the command is not moved by it
+    frame = drew("╭─ dir \x1b[1;39H─╮\r\n╰─ \x1b[2;39H─╯\x1b[2;4H")
+    assert texts(window([("ls", "", A_DAY, "", frame)], cols=40)) == ["╭─ dir" + " " * 32 + "─╮", "╰─ ls" + " " * 33 + "─╯"]
+    assert texts(window([("c" * 36, "", A_DAY, "", frame)], cols=40)) == ["╭─ dir" + " " * 32 + "─╮", "╰─ " + "c" * 36]
+
+
+def test_a_prompt_with_a_part_at_the_right_of_its_screen_keeps_the_windows_as_wide_as_that_screen():
+    long = "x" * 60 + "\n"
+    # with a prompt that has nothing there, a long line widens the window as it does with the prompt of a theme
+    assert texts(window([("cmd", long, A_DAY, "", drew("$ "))], cols=40, widest=80)) == ["$ cmd", "x" * 60]
+    assert texts(window([("c" * 50, "", A_DAY, "", drew("$ "))], cols=40, widest=80)) == ["$ " + "c" * 50]
+    # the time is at the right of 40 columns: at 60 it would be in the middle of the line. The window stays 40 wide, and the long line is cut
+    assert texts(window([("cmd", long, A_DAY, "", drew(CLOCK))], cols=40, widest=80)) == ["$ cmd" + " " * 27 + "12:00:00", "x" * 40, "x" * 20]
+    assert texts(window([("c" * 50, "", A_DAY, "", drew(CLOCK))], cols=40, widest=80)) == ["$ " + "c" * 38, "c" * 12]
+    # one such prompt fixes the width of every window of the picture, and of the blocks that have another prompt
+    two = windows([[("a", "", A_DAY, "", drew(CLOCK))], [("b", long), ("c", long, A_DAY, "", drew("$ "))]], cols=40, widest=80)[1]
+    assert texts(two) == ["❯ b", "x" * 40, "x" * 20, "", "$ c", "x" * 40, "x" * 20]
+    # a prompt has such a part when it shows something after the cursor on its line, or in one of the last two columns of a line
+    assert reaches_the_edge(drew(CLOCK), 40) and not reaches_the_edge(drew("$ "), 40) and not reaches_the_edge(drew("line one\r\n$ "), 40)
+    assert reaches_the_edge(drew("$ \x1b[1;32H12:00:00\x1b[1;3H"), 40)  # a shell that leaves the last column free
+    assert reaches_the_edge(drew("$ \x1b[1;20H12:00\x1b[1;3H"), 40)  # a part that is put after the cursor, wherever it ends
+    assert reaches_the_edge(drew("╭─ dir \x1b[1;39H─╮\r\n╰─ "), 40)  # a line that goes to the right edge, above the one of the cursor
+    assert reaches_the_edge(drew("w" * 39 + "\r\n$ "), 40) and not reaches_the_edge(drew("w" * 38 + "\r\n$ "), 40)
+    assert reaches_the_edge(drew("$ \x1b[1;39H\x1b[44m \x1b[0m\x1b[1;3H"), 40)  # a blank that has a background is a part too
+    assert not reaches_the_edge(drew("status\r\n"), 40)  # a cursor that is under the last line
+
+
+def test_a_command_too_long_for_the_widest_window_is_cut_after_the_prompt_of_a_shell_as_after_the_one_of_a_theme():
+    long = "z" * 60  # 62 columns with its prompt: more than the widest width, which is 50 here
+    one, two = windows([[(long, "ok\n", A_DAY, "", drew("$ ", 20))], [("b", "y" * 30 + "\n")]], cols=20, widest=50)
+    assert texts(one) == ["$ " + "z" * 28, "z" * 30, "z" * 2, "ok"] and texts(two) == ["❯ b", "y" * 30]

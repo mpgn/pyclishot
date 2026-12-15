@@ -175,7 +175,7 @@ class Theme:
         six = tuple(self.shades[name] for name in ANSI[1:7])
         return self.grounds or (BLACK, *six, SILVER, GRAY, *six, PURE_WHITE)
 
-    def both(self, color: str) -> tuple[str, str]:
+    def both(self, color: str, readable: bool = True) -> tuple[str, str]:
         """What a text that has a background of its own is drawn with, then what its background is drawn with.
 
         In reverse video the two are found as they are without it, then swapped: the default background is the window. In a theme,
@@ -183,6 +183,7 @@ class Theme:
         that a theme draws light is made for its window, not for one of its colors. The colors of a terminal are drawn as they
         are, and so are those that a program chose among 256 or more: a picture shows what that terminal shows. A pair that has
         one of the colors that the terminal did not give is not one that it shows, and is made easy to read as in a theme.
+        Without `readable`, the text has its color as it is in every case, easy to read or not.
 
         A dim text is drawn nearer to its background. In reverse video the dim color is still the one of the text, which is then
         behind: the text that is read there is not dim.
@@ -200,7 +201,7 @@ class Theme:
         if reverse:
             ink, behind = behind, ink
         of_the_theme = self.palette is None or any(part.isdigit() and int(part) in self.lent for part in (text, ground))
-        if of_the_theme and not text.startswith("#") and not ground.startswith("#") and contrast(ink, behind) < READABLE:
+        if readable and of_the_theme and not text.startswith("#") and not ground.startswith("#") and contrast(ink, behind) < READABLE:
             ink = max(BLACK, PURE_WHITE, key=lambda strong: contrast(strong, behind))
         if dim and not reverse and ground != DEFAULT:
             ink = faded(ink, behind)
@@ -209,6 +210,24 @@ class Theme:
     def ground(self, color: str | None) -> str | None:
         """What is drawn behind a text of that color: None for a text that has no background of its own, which shows the window."""
         return self.both(color)[1] if grounded(color) else None
+
+    def solid(self, color: str | None, beside: str | None = None) -> str:
+        """What a shape of that color is drawn with, when it goes on with the background of a text next to it: the color as it is.
+
+        A text of that color may be drawn in another one, to be read on its own background: the shape would then be seen apart.
+        `beside` is the color of the text that the shape touches. On the window, one of the 16 colors has a shade that is read
+        there: black is a gray, and a bright color is the plain one. When the background beside is the one of the 16 that a
+        text draws with the color of the shape, the shape has that background: its shade would not be the color of the block
+        that it goes on with.
+        """
+        if grounded(color):
+            return self.both(color, readable=False)[0]
+        if grounded(beside):
+            _, ground, *flags, text = beside.split(" ")
+            behind = text if REVERSED in flags else ground  # what is drawn behind that text
+            if behind.isdigit() and (self.palette or ANSI)[int(behind)] == color:
+                return self.both(beside)[1]
+        return self.shade(color)
 
     def shade(self, color: str | None) -> str:
         """What a text of that color is drawn with. None is the default foreground, and a color that a program chose is "#rrggbb".

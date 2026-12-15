@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageChops, ImageStat
 
-from pyclishot import __version__, cli
+from pyclishot import __version__, cli, prompt
 from pyclishot.cli import main
 from pyclishot.colors import QUESTIONS, Colors
 from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, LIGHT, MUTED, PURPLE, RED, THEMES, WHITE, YELLOW, recolored
@@ -1103,6 +1103,177 @@ def test_a_color_that_the_terminal_does_not_give_is_the_one_of_the_theme(tmp_pat
     assert f'<tspan fill="{LIGHT.shade(GREEN)}">green</tspan>' in (tmp_path / "shot.svg").read_text(encoding="utf-8")
 
 
+BLOCK = "\x1b[30;44m dir \x1b[0;34m\ue0b0\x1b[0m "  # a prompt as the ones made of blocks: a folder in black on blue, and the arrow that ends the block
+CLOCK = "$ \x1b[1;113H12:00:00\x1b[1;3H"  # a prompt with the time at the right end of a terminal of 120 columns
+
+
+@pytest.mark.parametrize("window", ["dark", "light"])
+def test_the_theme_terminal_draws_the_prompt_of_the_shell_in_the_default_window_with_the_colors_of_a_terminal(tmp_path, shell, window):
+    held = json.loads(DRACULA.read_text(encoding="utf-8")) if window == "dark" else PAPER
+    foreground, background, palette = held["foreground"], held["background"], held["colors"]
+    (tmp_path / "mine.json").write_text(json.dumps(held), encoding="utf-8")
+    shell.draws(BLOCK)
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--theme", "TERMINAL", "--colors", str(tmp_path / "mine.json"), "echo hello"])
+    # the title is the command, as in the default window, and the line of the command starts with what the shell drew: not with
+    # what its startup files printed, and not with the prompt of a theme
+    assert shown(out.with_suffix(".svg")) == ["echo hello", " dir   echo hello", "hello"]
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    assert svg.count("<circle") == 3 and "Welcome" not in svg and "❯" not in svg
+    strongest = palette[15] if window == "dark" else foreground  # what pyclishot writes a command with, in these colors
+    assert f'fill="{palette[0]}"> dir </tspan>' in svg and f'fill="{strongest}" font-weight="bold">echo hello</tspan>' in svg
+    assert re.findall(r'z" fill="(#[0-9a-f]{6})" shape-rendering', svg) == [palette[4]]
+    assert f'<path d="M115.64,100L124.57,111.0L115.64,122z" fill="{palette[4]}"/>' in svg
+    with Image.open(out) as png:
+        rgb = png.convert("RGB")  # at the default scale
+    # in the row of the first line: the block, the arrow near its flat side, and the window far at the right
+    block, arrow, beyond = (rgb.getpixel((round(2 * x), 2 * 111)) for x in (78, 118, 74 + 40 * 8.428))
+    assert close_to(block, palette[4], 4) and close_to(arrow, palette[4], 4) and close_to(beyond, background, 4)
+
+
+def test_with_the_colors_of_a_terminal_the_prompt_of_the_shell_has_them_as_the_output_has(tmp_path, shell):
+    palette = json.loads(DRACULA.read_text(encoding="utf-8"))["colors"]
+    shell.draws("\x1b[92mbright\x1b[0m \x1b[30mblack\x1b[0m$ ")
+    (tmp_path / "saved.txt").write_text("\x1b[92mbright\x1b[0m \x1b[30mblack\x1b[0m\n")
+    out = tmp_path / "shot.svg"
+    main(["-o", str(out), "--theme", "terminal", "--colors", str(DRACULA), "show", f"@{tmp_path / 'saved.txt'}"])
+    svg = out.read_text(encoding="utf-8")
+    # the bright green and the black of that terminal, in the prompt and in the output: not the plain green, and not a gray that is read better
+    assert palette[10] != palette[2] and svg.count(f'<tspan fill="{palette[10]}">bright</tspan>') == 2
+    assert svg.count(f'<tspan fill="{palette[0]}">black</tspan>') == 2
+
+
+# the terminal of this test answers from a thread, and Python warns when a process that has threads starts another one: the shell
+@pytest.mark.filterwarnings("ignore:This process:DeprecationWarning")
+def test_the_theme_terminal_asks_the_terminal_for_its_colors_and_draws_the_prompt_where_it_gives_none(tmp_path, monkeypatch, capsys, shell, terminal):
+    monkeypatch.chdir(tmp_path)
+    shell.draws(BLOCK)
+    (tmp_path / "saved.txt").write_text("hello\n")
+    terminal.tells(Colors("#f8f8f2", "#282a36", ["#21222c", "#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", *["#ff79c6"] * 11]))
+    main(["-o", "shot.svg", "--theme", "terminal", "show", "@saved.txt"])
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert 'rx="12" fill="#282a36"/>' in svg and 'z" fill="#bd93f9" shape-rendering' in svg and capsys.readouterr().err == ""
+    assert shown(tmp_path / "shot.svg") == ["show", " dir   show", "hello"]
+    # a terminal that does not tell its colors: the picture has the default ones, a warning says so, and the prompt is the one of the shell
+    terminal.answer = b"\x1b[?62;22c"
+    main(["-o", "shot.svg", "--theme", "terminal", "show", "@saved.txt"])
+    said = capsys.readouterr().err
+    assert said.startswith("pyclishot: this terminal did not give its colors.") and said.endswith(": the window has the colors of the theme mac\n")
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    assert f'rx="12" fill="{DARK.window}"/>' in svg and f'z" fill="{DARK.shades[BLUE]}" shape-rendering' in svg
+    assert shown(tmp_path / "shot.svg") == ["show", " dir   show", "hello"]
+    # the colors that are asked for by name are needed, as without this theme: nothing runs, and the shell is not started
+    before = shell.started()
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "other.svg", "--theme", "terminal", "--colors", "terminal", LEAVE_A_TRACE])
+    assert exit_info.value.code.startswith("pyclishot: error: this terminal did not give its colors.")
+    assert shell.started() == before == 2 and sorted(path.name for path in tmp_path.iterdir()) == ["saved.txt", "shot.svg"]
+
+
+def test_the_shell_draws_its_prompt_before_a_command_runs_and_again_for_the_block_that_follows_a_command(tmp_path, monkeypatch, capfd, shell):
+    monkeypatch.chdir(tmp_path)
+    shell.draws("{state}$ ")  # a prompt that shows what a command changed
+    (tmp_path / "saved.txt").write_text("saved\n")
+    blocks = ["echo a", "echo one > state", "show", "@saved.txt", "show again", "@saved.txt", "echo two > state", "echo b"]
+    main(["-o", "shot.svg", "--theme", "terminal", "--hidden", "2", *blocks])
+    # The second command is hidden: it gets no prompt, and the block after it gets the one that the shell draws then. A saved
+    # output runs nothing: the block after it has the same prompt. The prompt of a command is the one of before it ran.
+    assert shown(tmp_path / "shot.svg") == [
+        "echo a",
+        "$ echo a",
+        "a",
+        "one$ show",
+        "saved",
+        "one$ show again",
+        "saved",
+        "one$ echo two > state",
+        "two$ echo b",
+        "b",
+    ]
+    assert shell.started() == 3  # once before any command, then for the two blocks that follow a command that ran
+    assert "Welcome" not in capfd.readouterr().out  # what the shell writes is read, and is not shown
+
+
+@pytest.mark.parametrize(
+    ("options", "why"),
+    [
+        (["--light"], "--theme terminal and --light do not go together: the window has the colors of your terminal"),
+        (["--git-branch"], "--theme terminal and --git-branch do not go together: the prompt is the one that your shell draws"),
+        (["--git-branch-custom", "main"], "--theme terminal and --git-branch-custom do not go together: the prompt is the one that your shell draws"),
+        (["--save-colors", "kept.json"], "--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE"),
+    ],
+)
+def test_the_theme_terminal_is_refused_with_what_it_cannot_draw(tmp_path, monkeypatch, capsys, options, why):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--theme", "terminal", *options, LEAVE_A_TRACE])
+    assert exit_info.value.code == 2 and capsys.readouterr().err.endswith(f"pyclishot: error: {why}\n") and not list(tmp_path.iterdir())
+    monkeypatch.setattr(cli, "pty", None)  # as on Windows: what is wrong in the command line is told there too, before what the system lacks
+    with pytest.raises(SystemExit):
+        main(["-o", "shot.svg", "--theme", "terminal", *options, LEAVE_A_TRACE])
+    assert capsys.readouterr().err.endswith(f"pyclishot: error: {why}\n")
+
+
+def test_the_theme_terminal_is_refused_where_there_is_no_pseudo_terminal(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "pty", None)  # as on Windows
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--theme", "terminal", LEAVE_A_TRACE])
+    why = "--theme terminal starts your shell in a pseudo-terminal to read its prompt: this system has none"
+    assert exit_info.value.code == 2 and capsys.readouterr().err.endswith(f"pyclishot: error: {why}\n") and not list(tmp_path.iterdir())
+
+
+def test_a_shell_that_draws_no_prompt_stops_pyclishot_before_a_command_runs(tmp_path, monkeypatch, shell):
+    monkeypatch.chdir(tmp_path)
+    shell.draws("fake$ ", "gone")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["-o", "shot.svg", "--theme", "terminal", LEAVE_A_TRACE])
+    assert exit_info.value.code.startswith(f"pyclishot: error: {shell.path} ended before it drew a prompt (it wrote ")
+    assert not list(tmp_path.iterdir())  # nothing ran, and nothing was written
+
+
+def test_a_shell_that_draws_no_prompt_after_a_command_ran_leaves_the_prompt_of_before_and_the_picture_is_drawn(tmp_path, monkeypatch, capsys, shell):
+    monkeypatch.chdir(tmp_path)
+    shell.draws("fake$ ", "once")  # the shell answers the first time only
+    asked = prompt.asked
+    monkeypatch.setattr(prompt, "asked", lambda cols, palette: asked(cols, palette, limit=1.5))  # the test does not last the seconds that a shell is given
+    main(["-o", "shot.svg", "--theme", "terminal", "echo a", "echo b"])
+    colors, said = capsys.readouterr().err.splitlines()
+    assert colors == f"pyclishot: {NO_TERMINAL}: the window has the colors of the theme mac"
+    assert said.startswith(f"pyclishot: {shell.path} did not draw its prompt again in 1.5 seconds when Ctrl-L was typed to it (it wrote ")
+    assert said.endswith(": the prompt of 'echo b' is the one that the shell drew before")
+    assert shown(tmp_path / "shot.svg") == ["echo a", "fake$ echo a", "a", "fake$ echo b", "b"] and shell.started() == 2
+
+
+def test_a_prompt_whose_shell_never_stops_writing_is_drawn_as_it_is_at_the_limit_with_a_warning(tmp_path, monkeypatch, capsys, shell):
+    monkeypatch.chdir(tmp_path)
+    shell.draws("fake$ ", "busy")
+    asked = prompt.asked
+    monkeypatch.setattr(prompt, "asked", lambda cols, palette: asked(cols, palette, limit=2.5))
+    main(["-o", "shot.svg", "--theme", "terminal", "show", f"@{EXAMPLES / 'git/git.ansi'}"])
+    warning = "pyclishot: the shell still wrote after 8 seconds: its prompt is drawn as it was then, and a part of it may be missing\n"
+    assert capsys.readouterr().err == f"pyclishot: {NO_TERMINAL}: the window has the colors of the theme mac\n{warning}"
+    assert shown(tmp_path / "shot.svg")[1] == "fake$ show"
+
+
+def test_a_prompt_with_a_part_at_the_right_keeps_the_window_as_wide_as_the_terminal_and_cols_gives_the_shell_another_width(tmp_path, monkeypatch, shell):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "saved.txt").write_text("x" * 150 + "\n")
+
+    def width():
+        return int(re.search(r'<svg[^>]* width="(\d+)"', (tmp_path / "shot.svg").read_text(encoding="utf-8"))[1])
+
+    shell.draws(CLOCK)
+    main(["-o", "shot.svg", "--theme", "terminal", "cmd", "@saved.txt"])
+    # the time stays at the right end of the 120 columns that the shell drew it for: a longer line goes on at the next one
+    assert shown(tmp_path / "shot.svg")[1:] == ["$ cmd" + " " * 107 + "12:00:00", "x" * 120, "x" * 30] and width() == round(120 * 14 * 0.602 + 60) + 88
+    shell.draws("{cols}$ ")  # with nothing at the right, a long line widens the window as with any theme
+    main(["-o", "shot.svg", "--theme", "terminal", "cmd", "@saved.txt"])
+    assert shown(tmp_path / "shot.svg")[1:] == ["120$ cmd", "x" * 150] and width() == round(150 * 14 * 0.602 + 60) + 88
+    main(["-o", "shot.svg", "--theme", "terminal", "--cols", "90", "cmd", "@saved.txt"])  # the shell draws its prompt for the width of --cols
+    assert shown(tmp_path / "shot.svg")[1:] == ["90$ cmd", "x" * 90, "x" * 60] and width() == round(90 * 14 * 0.602 + 60) + 88
+
+
 def test_the_theme_by_default_is_mac_and_a_name_is_read_whatever_its_case(tmp_path):
     main(["-o", str(tmp_path / "default.svg"), *GIT])
     main(["-o", str(tmp_path / "mac.svg"), "--theme", "mac", *GIT])
@@ -1814,6 +1985,30 @@ def test_an_interrupt_ends_pyclishot_while_the_picture_is_rendered(tmp_path):
         process.send_signal(signal.SIGINT)
         assert process.wait(timeout=60) in (-signal.SIGINT, 130)
     assert time.monotonic() - start < 2 and not out.exists()
+
+
+def test_an_interrupt_while_the_shell_draws_its_prompt_ends_the_shell_and_pyclishot(tmp_path, shell):
+    shell.draws("fake$ ", "mute")  # a shell that never answers: pyclishot waits for it
+    # with the colors of a file: this pyclishot is another process, and it would ask the terminal of the person who runs the tests
+    command = [sys.executable, "-m", "pyclishot", "-o", str(tmp_path / "shot.svg"), "--theme", "terminal", "--colors", str(DRACULA), LEAVE_A_TRACE]
+    with subprocess.Popen(command, cwd=tmp_path) as process:
+        while not shell.started() and process.poll() is None:
+            time.sleep(0.01)
+        time.sleep(0.3)
+        start = time.monotonic()
+        process.send_signal(signal.SIGINT)
+        assert process.wait(timeout=60) in (-signal.SIGINT, 130)
+    assert time.monotonic() - start < prompt.LIMIT / 2 and not (tmp_path / "ran").exists() and not (tmp_path / "shot.svg").exists()
+    (started,) = shell.pids()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:  # the shell is not a child of this process: the system takes it away once it has ended
+        try:
+            os.kill(started, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("the shell still runs")
 
 
 def test_module_and_version():
