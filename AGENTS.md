@@ -14,6 +14,7 @@ Read this before you change the code or open a pull request. It says how the pro
 | `svg.py` | Draws the window as an SVG document. |
 | `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one, and a theme with the colors of a terminal. |
 | `colors.py` | The colors of a terminal for `--colors`: asks the terminal for them, reads and writes the file that keeps them. |
+| `prompt.py` | The prompt of the user's shell for `--theme terminal`: starts the shell in a pseudo-terminal of its own, and reads the prompt that it draws there. |
 | `glyphs.py` | How many columns a character takes, and whether the bundled font draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled DejaVu Sans Mono fonts. |
 
@@ -31,7 +32,7 @@ uv run pytest
 - Lines are up to 160 characters long, and every file ends with a newline. `ruff format` does both.
 - The code must run on Python 3.11: no syntax or library feature that came later.
 - Each Python is supported at its latest release. A defect of an older release that Python has fixed is not worked around here, and gets no test.
-- Windows has no pseudo-terminal, no `termios`, and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py`, `colors.py` and their tests guard what only POSIX has: a test file must still be collected on Windows.
+- Windows has no pseudo-terminal, no `termios`, and lacks signals such as `SIGHUP` and `SIGCONT`. Look at how `run.py`, `colors.py`, `prompt.py` and their tests guard what only POSIX has: a test file must still be collected on Windows.
 - The tests set `SHELL=/bin/sh`: write the commands of a test for `sh`.
 
 ## The pictures must not move by accident
@@ -53,6 +54,8 @@ An option is done when all of this is in the same pull request:
 3. A sentence in the docstring of each function that gets a new parameter, if the parameter changes what the function returns.
 4. Tests of what the user gets: the files written, the pixels, the text shown. If the option changes the drawing, test it with `--light` too and at the default scale.
 5. If the option changes the drawing, an example: the picture in `examples/`, its command in `examples/README.md`, and its entry in `test_examples_are_reproduced`.
+
+`--theme terminal` is the one exception to the last point: what it draws depends on the machine, on its shell and on its terminal, so it has no picture in `examples/`. Its tests draw the prompt of `tests/shell.py`, a shell that draws the same prompt on every machine, with the colors of a file.
 
 ## Style
 

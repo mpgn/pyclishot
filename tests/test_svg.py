@@ -7,7 +7,7 @@ from dataclasses import replace
 from xml.dom import minidom
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops
 
 from pyclishot.render import svg_to_png
 from pyclishot.svg import build_svg
@@ -723,6 +723,131 @@ def test_the_sign_of_the_kali_prompt_is_drawn_as_a_shape_that_needs_no_font():
     # the line is as wide as with the character, and a line that has no sign is drawn as before
     assert build_svg([[("x" * 70 + "㉿", None, False)]], "t")[1] == build_svg([[("x" * 72, None, False)]], "t")[1]
     assert "<circle" not in build_svg([[("kali@kali", BLUE, True)]], "t", theme=KALI)[0]
+
+
+def pixels(svg, scale):
+    with Image.open(io.BytesIO(svg_to_png(svg, scale))) as png:
+        return png.convert("RGB")
+
+
+def rgb(color):
+    return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def test_the_arrow_that_ends_a_block_of_a_prompt_is_a_shape_as_high_as_the_row_in_the_color_of_the_block():
+    line = [(" dir ", on_ground("0", "4"), False), ("\ue0b0", BLUE, False), (" ls", None, False)]
+    svg, width, _ = build_svg([line], "t")
+    blue = DARK.shade(BLUE)
+    # the block has five columns from 74, and its row goes from 100 to 122: the arrow starts half a unit inside the block, and its
+    # point is at the end of the sixth column, in the middle of the row
+    assert rectangles(svg) == [(74.0, 100.0, 42.14, 22.0, blue)]
+    assert f'<path d="M115.64,100L124.57,111.0L115.64,122z" fill="{blue}"/>' in svg
+    # no font is asked for the arrow: a blank keeps its column in the text, and the window is as wide as with any character there
+    assert "\ue0b0" not in svg and texts(svg)[-1] == " dir   ls"
+    assert width == build_svg([[(" dir x ls", None, False)]], "t")[1]
+    # the one that points to the left starts a block: it is flat at its right, half a unit inside what follows it
+    left = build_svg([[("\ue0b2", BLUE, False), (" dir ", on_ground("0", "4"), False)]], "t")[0]
+    assert f'<path d="M82.93,100L74.0,111.0L82.93,122z" fill="{blue}"/>' in left
+    assert "<path" not in build_svg([[(" dir > ls", BLUE, False)]], "t", title_bar=False)[0]  # a line that has none is drawn as before
+
+
+def test_a_joint_whose_color_is_a_shade_on_the_window_has_the_background_of_the_block_that_it_touches():
+    def filled(*line):
+        return re.findall(r'z" fill="(#[0-9a-f]{6})"/>', build_svg([list(line)], "t", title_bar=False)[0])
+
+    ok = " ok "
+    gray = DARK.shade(DIM)
+    # black is a gray on the window, where a black text would not be read: the arrow that starts a black block is black, as the block is
+    assert filled(("\ue0b2", DIM, False), (ok, on_ground("2", "0"), False)) == ["#000000"] and gray != "#000000"
+    assert filled((ok, on_ground("0", "15"), False), ("\ue0b0", WHITE, False)) == ["#ffffff"] != [DARK.shade(WHITE)]
+    assert filled((ok, on_ground(None, "8"), False), ("\ue0b4", DIM, False)) == ["#808080"]
+    assert filled(("\ue0b6", FG, False), (ok, on_ground("0", "7"), False)) == ["#c0c0c0"]
+    assert filled((ok, on_ground("0", "2", reverse=True), False), ("\ue0b0", DIM, False)) == ["#000000"]  # in reverse video, black is behind
+    # the block is on the flat side of the joint: what is on its other side does not give its background
+    assert filled((ok, on_ground(None, "0"), False), ("\ue0b2", DIM, False)) == [gray]
+    assert filled(("\ue0b0", DIM, False), (ok, on_ground(None, "0"), False)) == [gray]
+    # a joint of another color than its block keeps its own, and so does one that touches no block
+    assert filled((ok, on_ground(None, "4"), False), ("\ue0b0", RED, False)) == [RED_SHADE]
+    assert filled((ok, on_ground(None, "0"), False), ("\ue0b0", None, False)) == ["#c9d1d9"]
+    assert filled((ok, on_ground(None, "#000000"), False), ("\ue0b0", DIM, False)) == [gray]
+    assert filled(("\ue0b0", DIM, False)) == filled((ok, None, False), ("\ue0b0", DIM, False)) == [gray]
+    # a terminal that gave its colors but one: a text of that one has the shade of the theme, and a block the color that the theme has there
+    given = ["#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cdcd", "#e5e5e5", None, *["#ff0000"] * 7]
+    colors = [color or DARK.shade(ANSI[number]) for number, color in enumerate(given)]
+    terminal = recolored(DARK, "#c9d1d9", "#0d1117", colors, [color or DARK.sixteen[number] for number, color in enumerate(given)], lent=[8])
+    assert colors[8] == gray and terminal.solid(colors[8], on_ground(None, "8")) == "#808080"
+    assert terminal.solid(colors[1], on_ground(None, "8")) == terminal.solid(colors[1], on_ground(None, "1")) == "#cd0000"
+
+
+def test_an_arrow_after_the_sign_of_kali_is_two_columns_further_as_after_two_letters():
+    def arrows(text):
+        return re.findall(r'<path d="(M[\d.]+,100L[\d.]+,111.0L[\d.]+,122z)"', build_svg([[(text, BLUE, False)]], "t")[0])
+
+    # the sign of Kali is as wide as two letters, and it is a shape too: the text of the line has two blanks for it
+    assert arrows("㉿\ue0b0") == arrows("ab\ue0b0") == ["M90.36,100L99.28,111.0L90.36,122z"]
+    assert arrows("a\ue0b0") == ["M81.93,100L90.86,111.0L81.93,122z"]
+
+
+@pytest.mark.parametrize("scale", [1, 1.5, 2, 3])
+def test_an_arrow_goes_on_with_its_block_and_no_pixel_between_them_shows_another_color(scale):
+    blue, yellow = DARK.sixteen[4], DARK.sixteen[3]
+    line = [(" " * 5, on_ground("0", "4"), False), ("\ue0b0", on_ground("4", "3"), False), (" " * 5, on_ground("0", "3"), False), ("\ue0b0", YELLOW, False)]
+    drawn = pixels(build_svg([line], "t", background=False)[0], scale)
+    # with no background the lines start at 30.5, and the row of the first one goes from 56.5 to 78.5: along its middle, the blue
+    # block and its arrow, up to the point, then the yellow block and its arrow, then the window
+
+    def along(first, last):
+        return {drawn.getpixel((x, round(67.5 * scale))) for x in range(round((30.5 + first * 8.428) * scale) + 1, round((30.5 + last * 8.428) * scale))}
+
+    assert along(0, 5.7) == {rgb(blue)} and along(6.1, 11.7) == {rgb(yellow)} and along(12.1, 14) == {rgb(DARK.window)}
+    # over and under the point of the first arrow, its column has the background of the next block
+    for y in (57.5, 77.5):
+        assert drawn.getpixel((round((30.5 + 5.8 * 8.428) * scale), round(y * scale))) == rgb(yellow)
+
+
+def test_a_joint_keeps_the_color_of_its_block_where_a_text_would_be_made_easier_to_read():
+    joint = on_ground("4", "5")  # blue on purple: a text of that blue is hard to read there
+    svg = build_svg([[("\ue0b0", joint, False), ("x", joint, False)]], "t")[0]
+    assert f'L82.43,111.0L73.5,122z" fill="{DARK.sixteen[4]}"/>' in svg and '<tspan x="82.43" fill="#000000">x</tspan>' in svg
+    assert DARK.solid(joint) == DARK.sixteen[4] and DARK.shade(joint) == "#000000"
+    assert DARK.solid(on_ground("4", "5", reverse=True)) == DARK.sixteen[5]  # in reverse video the shape has the other color
+    # where a text is drawn as it is, the shape has the color of the text: with no background of its own, or with the colors of a terminal
+    assert [DARK.solid(color) for color in (BLUE, None, "#123456")] == [DARK.shade(color) for color in (BLUE, None, "#123456")]
+    terminal = recolored(DARK, *DRACULA)
+    assert terminal.solid(joint) == terminal.shade(joint) == DRACULA[2][4]
+
+
+JOINTS = {"\ue0b0": "right", "\ue0b1": "right", "\ue0b4": "right", "\ue0b2": "left", "\ue0b3": "left", "\ue0b6": "left", "\ue0a0": None}
+
+
+@pytest.mark.parametrize("sign", JOINTS)
+def test_each_sign_of_a_prompt_made_of_blocks_is_a_shape_in_its_column(sign):
+    scale = 4
+    svg = build_svg([[("a" + sign + "b", GREEN, False)]], "t", background=False)[0]
+    assert sign not in svg and texts(svg)[-1] == "a b"
+    left, top, right, bottom = ImageChops.difference(
+        pixels(svg, scale), pixels(build_svg([[("a b", GREEN, False)]], "t", background=False)[0], scale)
+    ).getbbox()
+    # the second column goes from 38.93 to 47.36 and the row from 56.5 to 78.5: a joint may go half a unit over the column next to it
+    assert 38.93 - 0.75 <= left / scale and right / scale <= 47.36 + 0.75 and 56.5 - 0.25 <= top / scale and bottom / scale <= 78.5 + 0.25
+    if JOINTS[sign]:  # as high as the row, and wider on the side of the block that it ends
+        assert (bottom - top) / scale >= 21.5
+        shape = ImageChops.difference(pixels(svg, scale), pixels(build_svg([[("a b", GREEN, False)]], "t", background=False)[0], scale)).convert("L")
+        middle = round(43.14 * scale)
+        halves = [sum(1 for x in span for y in range(top, bottom) if shape.getpixel((x, y))) for span in (range(left, middle), range(middle, right))]
+        assert (halves[0] > halves[1]) == (JOINTS[sign] == "right") and min(halves) > 0
+
+
+def test_an_icon_of_a_prompt_names_the_font_that_draws_it():
+    line = [("\uf418 main ", None, False), ("\U000f0001", RED, True), (" 日本 é ✔", None, False)]
+    svg = build_svg([line], "t")[0]
+    # the characters that Unicode leaves to each font: a font of icons has them, and another font may have another sign there
+    assert '<tspan x="74.0" fill="#c9d1d9" font-family="Symbols Nerd Font">\uf418</tspan>' in svg
+    assert f'<tspan x="133.0" fill="{RED_SHADE}" font-weight="bold" font-family="Symbols Nerd Font">\U000f0001</tspan>' in svg
+    assert svg.count("font-family=") == 3  # these two and the one of the document: no other character names a font
+    assert texts(svg)[-1] == "\uf418 main \U000f0001 日本 é ✔"
+    title = build_svg([[("x", None, False)]], "\uf418 main")[0]
+    assert '<tspan x="134.0" fill="#aab2bc" font-family="Symbols Nerd Font">\uf418</tspan>' in title  # in a title too
 
 
 def test_in_the_light_theme_a_color_too_pale_to_be_read_on_white_is_darkened():

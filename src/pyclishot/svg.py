@@ -1,6 +1,8 @@
 """Draw the terminal window as an SVG document."""
 
 import math
+import re
+import unicodedata
 from collections.abc import Sequence
 from html import escape
 
@@ -24,6 +26,20 @@ WINDOW_GAP = 32
 # The sign between the two names of the prompt of Kali. The font of pyclishot lacks it: each system would draw it with a font
 # of its own, or as an empty box. It is drawn as a shape instead, the same one everywhere.
 KALI_SIGN = "㉿"
+# What a prompt joins its blocks with, when each block is a text on a background: an arrow or a half circle that ends a block, in the
+# color of that block, and the thin ones that part two texts of one block. Then the sign of a git branch that these prompts write.
+# The font of pyclishot has none of them, and a font of the system would not draw them as high as a row, to the pixel: an arrow
+# would not close its block. They are shapes too.
+JOINTS = "\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6"
+BRANCH_SIGN = "\ue0a0"
+SIGN = re.compile(f"[{KALI_SIGN}{JOINTS}{BRANCH_SIGN}]")
+# The joints that are filled, and where the block that each one goes on with is: in the column before it, or in the one after
+BLOCK_OF = {"\ue0b0": -1, "\ue0b4": -1, "\ue0b2": 1, "\ue0b6": 1}
+LAP = 0.5  # of a joint over the block that it ends: the edge of a shape is blended with what is under it, which is then that same color
+# The other icons of such a prompt are in the part of Unicode that is left to each font. The fonts that have them agree on which is
+# which, since they are made from one set, Nerd Fonts: the one that has nothing else draws them. Left to choose, a renderer takes
+# the first font that has the character, and that font may have another sign there.
+ICONS = "Symbols Nerd Font"
 
 # Code points that cannot be drawn. XML 1.0 forbids the control characters, the halves of a pair and the last two
 # of the plane: one of them makes the whole document unreadable. After a next line (0x85) or a paragraph separator
@@ -44,27 +60,39 @@ def placed(line: Line, x: float, advance: float, theme: Theme, always: bool = Fa
     out, column = [], 0
     for cut, color, bold in parts:
         for piece, size, _ in cut:
-            out.append(f'<tspan x="{round(x + column * advance, 2)}" fill="{theme.shade(color)}"{BOLD if bold else ""}>{escape(piece)}</tspan>')
+            font = f' font-family="{ICONS}"' if unicodedata.category(piece[0]) == "Co" else ""  # private use: an icon
+            out.append(f'<tspan x="{round(x + column * advance, 2)}" fill="{theme.shade(color)}"{BOLD if bold else ""}{font}>{escape(piece)}</tspan>')
             column += size
     return "".join(out)
 
 
-def without_signs(line: Line) -> tuple[Line, list[tuple[int, str | None, bool]]]:
-    """The line with two blanks where it has the sign of Kali, and where each sign was: its column, its color, whether it is bold."""
-    signs: list[tuple[int, str | None, bool]] = []
-    if not any(KALI_SIGN in text for text, _, _ in line):
+def without_signs(line: Line) -> tuple[Line, list[tuple[str, int, str | None, bool]]]:
+    """The line with blanks where it has a sign that is drawn as a shape, and each of these signs: which one, its column, its color, whether it is bold."""
+    signs: list[tuple[str, int, str | None, bool]] = []
+    if not any(SIGN.search(text) for text, _, _ in line):
         return line, signs
     kept: Line = []
     column = 0
     for text, color, bold in line:
-        *before, last = text.split(KALI_SIGN)
-        for chunk in before:
-            column += columns(chunk)
-            signs.append((column, color, bold))
-            column += 2  # it is a wide character
-        column += columns(last)
-        kept.append((text.replace(KALI_SIGN, "  "), color, bold))
+        end = 0  # of the sign before
+        for found in SIGN.finditer(text):
+            column += columns(text[end : found.start()])
+            signs.append((found.group(), column, color, bold))
+            column += columns(found.group())  # the sign of Kali is a wide character
+            end = found.end()
+        column += columns(text[end:])
+        kept.append((SIGN.sub(lambda found: " " * columns(found.group()), text), color, bold))
     return kept, signs
+
+
+def color_at(line: Line, column: int) -> str | None:
+    """The color of the text that a line has in a column, from 0: None where the line has no text."""
+    after = 0
+    for text, color, _ in line:
+        after += columns(text)
+        if 0 <= column < after:
+            return color
+    return None
 
 
 def grounds(line: Line, x: float, y: float, theme: Theme) -> list[str]:
@@ -100,6 +128,29 @@ def kali_sign(x: float, y: float, color: str, bold: bool) -> str:
         f'<circle cx="{middle}" cy="{y - 5}" r="6.1" fill="none" stroke="{color}" stroke-width="{1.5 if bold else 1.1}"/>'
         f'<text x="{middle}" y="{y - 2}" font-size="8.5" font-weight="bold" text-anchor="middle" fill="{color}">K</text>'
     )
+
+
+def joint(sign: str, x: float, y: float, color: str, bold: bool) -> str:
+    """One of JOINTS, or the sign of a git branch, in the column that starts at `x` of a line whose text is written on `y`.
+
+    A joint is as high as the row, as the background of a text is, and it goes LAP over the block that it ends.
+    """
+    left, right = round(x, 2), round(x + CHAR_WIDTH, 2)
+    top, half = y - RISE, LINE_HEIGHT / 2
+    thin = f'fill="none" stroke="{color}" stroke-width="{1.6 if bold else 1.1}"'
+    if sign == BRANCH_SIGN:  # a line with a dot at each end, and a second line that leaves it for a third dot
+        trunk, twig = round(x + 2.3, 2), round(x + 6.3, 2)
+        dots = "".join(f'<circle cx="{cx}" cy="{cy}" r="1.5"/>' for cx, cy in ((trunk, y - 11), (twig, y - 8.5), (trunk, y + 1)))
+        return f'<g {thin}><path d="M{trunk},{y - 9.5}V{y - 0.5}M{twig},{y - 7}C{twig},{y - 3.5} {trunk},{y - 4.5} {trunk},{y - 1}"/>{dots}</g>'
+    to_the_right = sign in "\ue0b0\ue0b1\ue0b4"  # the joint ends what is at its left: its flat side is there
+    flat, tip = (round(left - LAP, 2), right) if to_the_right else (round(right + LAP, 2), left)
+    if sign in "\ue0b1\ue0b3":  # two thin lines, inside the column and the row with all their width
+        flat, tip = (left, right - LAP) if to_the_right else (right, left + LAP)
+        return f'<path d="M{flat},{top + LAP}L{tip},{top + half}L{flat},{top + LINE_HEIGHT - LAP}" {thin}/>'
+    if sign in "\ue0b0\ue0b2":
+        return f'<path d="M{flat},{top}L{tip},{top + half}L{flat},{top + LINE_HEIGHT}z" fill="{color}"/>'
+    edge = left if to_the_right else right  # where the round side starts, after the part that is over the block
+    return f'<path d="M{flat},{top}H{edge}A{round(CHAR_WIDTH, 2)},{half} 0 0 {int(to_the_right)} {edge},{top + LINE_HEIGHT}H{flat}z" fill="{color}"/>'
 
 
 def window_buttons(theme: Theme, right: float, middle: float) -> list[str]:
@@ -265,6 +316,13 @@ def framed(lines: list[Line], title: str | None, social: str, plain: bool, theme
             spans = placed(line, x0, CHAR_WIDTH, theme, always=bool(behind))
             spans = spans or "".join(f'<tspan fill="{theme.shade(color)}"{BOLD if bold else ""}>{escape(text)}</tspan>' for text, color, bold in line)
             svg.append(f'<text x="{x0}" y="{row}" font-size="{FONT_SIZE}" xml:space="preserve">{spans}</text>')
-            svg += [kali_sign(x0 + column * CHAR_WIDTH, row, theme.shade(color), bold) for column, color, bold in signs]
+            for sign, column, color, bold in signs:
+                at = x0 + column * CHAR_WIDTH
+                if sign == KALI_SIGN:
+                    svg.append(kali_sign(at, row, theme.shade(color), bold))
+                else:
+                    # a joint has the color of the block that it ends, as it is: a text of that color would be made easier to read on the next block
+                    beside = color_at(line, column + BLOCK_OF[sign]) if sign in BLOCK_OF else None
+                    svg.append(joint(sign, at, row, theme.solid(color, beside), bold))
         row += LINE_HEIGHT
     return svg

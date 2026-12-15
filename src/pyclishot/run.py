@@ -185,15 +185,13 @@ def lead(command: str, cols: int, source: int | None, tell: int) -> None:
         signal.pause()
 
 
-def start(command: str, cols: int, source: int | None) -> None:
-    """In the process that is to run the command in the new terminal: set things up for it, then become the shell."""
+def settled(cols: int) -> dict[str, str]:
+    """In a new process whose terminal is new: set the terminal up, `cols` columns wide, and return the environment of what runs there."""
     with contextlib.suppress(OSError, termios.error):
         fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, min(cols, 0xFFFF), 0, 0))
         attributes = termios.tcgetattr(1)
         attributes[0] |= getattr(termios, "IUTF8", IUTF8)  # what is typed is UTF-8: Backspace takes a whole character away
         termios.tcsetattr(1, termios.TCSANOW, attributes)
-    if source is not None:
-        os.dup2(source, 0)
     for name in NOT_IGNORED:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), signal.SIG_DFL)
@@ -201,6 +199,14 @@ def start(command: str, cols: int, source: int | None) -> None:
     env = {**os.environ, "PAGER": "cat", "GIT_PAGER": "cat", "MANPAGER": "cat", "COLUMNS": str(cols), "LINES": str(ROWS)}
     if env.get("TERM", "") in ("", "dumb"):
         env["TERM"] = "xterm-256color"
+    return env
+
+
+def start(command: str, cols: int, source: int | None) -> None:
+    """In the process that is to run the command in the new terminal: set things up for it, then become the shell."""
+    env = settled(cols)
+    if source is not None:
+        os.dup2(source, 0)
     shell = user_shell()
     try:
         os.execvpe(shell, [shell, "-c", command], env)
