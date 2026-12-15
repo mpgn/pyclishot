@@ -1,12 +1,15 @@
 """Drawing of the window."""
 
 import colorsys
+import io
 import re
 from dataclasses import replace
 from xml.dom import minidom
 
 import pytest
+from PIL import Image
 
+from pyclishot.render import svg_to_png
 from pyclishot.svg import build_svg
 from pyclishot.terminal import palette_color
 from pyclishot.theme import (
@@ -31,6 +34,7 @@ from pyclishot.theme import (
     WHITE,
     YELLOW,
     luminance,
+    on_ground,
     recolored,
 )
 
@@ -220,6 +224,197 @@ def test_segments_become_colored_spans():
     assert svg.count('xml:space="preserve"') == 2  # the blank line draws nothing
 
 
+def rectangles(svg):
+    """The backgrounds of the texts of a picture: for each, its left edge, its top, its width, its height and its color."""
+    found = re.findall(r'<path d="M([\d.]+),([\d.]+)H([\d.]+)V([\d.]+)H([\d.]+)z" fill="(#[0-9a-f]{6})" shape-rendering="crispEdges"/>', svg)
+    assert all(left == back for left, _, _, _, back, _ in found)  # a rectangle: its last side comes back under its first corner
+    return [(float(left), float(top), round(float(right) - float(left), 2), float(bottom) - float(top), color) for left, top, right, bottom, _, color in found]
+
+
+def test_a_background_is_a_rectangle_as_high_as_a_row_behind_its_text():
+    lines = [[("plain ", None, False), (" ok ", on_ground("0", "2"), False), ("!", None, False)], [("no background", RED, False)]]
+    svg, width, height = build_svg(lines, "t")
+    # it starts at the seventh column, 44 + 30 + 6 x 8.428, is four columns wide, and goes from 16 over the line of the text to 6 under it
+    assert rectangles(svg) == [(124.57, 100.0, 33.71, 22.0, GREEN_SHADE)]
+    row = '<text x="74" y="116" font-size="14" xml:space="preserve">'
+    # the text is black there, and each text of that line starts on its column: with another font, none leaves its background
+    assert (
+        row + '<tspan x="74.0" fill="#c9d1d9">plain </tspan><tspan x="124.57" fill="#000000"> ok </tspan><tspan x="158.28" fill="#c9d1d9">!</tspan></text>'
+        in svg
+    )
+    assert svg.index('<path d="M124.57,100H158.28V122H124.57z"') < svg.index(row)  # behind the text: drawn before it
+    # a line that has no background is drawn as it was before, and the picture has the size that it had
+    assert f'<text x="74" y="138" font-size="14" xml:space="preserve"><tspan fill="{RED_SHADE}">no background</tspan></text>' in svg
+    assert (width, height) == build_svg([[("plain  ok !", None, False)], [("no background", RED, False)]], "t")[1:]
+    assert not rectangles(build_svg([[("plain  ok !", None, False)]], "t")[0])
+
+
+def test_backgrounds_that_touch_leave_nothing_between_them():
+    green, red = on_ground("0", "2"), on_ground(None, "1")
+    lines = [[("a", green, False), ("b", on_ground("15", "2"), True), ("cd", red, False)], [("ef", red, False), (" ", None, False), ("g", red, False)]]
+    svg = build_svg(lines, "t")[0]
+    first, second, under, apart = rectangles(svg)
+    # two texts on one background share a rectangle, and the next one starts where it ends: the edge is written once for each, as one number
+    assert (first[0], first[2], first[4]) == (74.0, 16.86, GREEN_SHADE) and second[0] == 90.86
+    assert f'<path d="M74.0,100H90.86V122H74.0z" fill="{GREEN_SHADE}"' in svg and f'<path d="M90.86,100H107.71V122H90.86z" fill="{RED_SHADE}"' in svg
+    # the row under it starts where this one ends, with no line of the window between them
+    assert under[1] == first[1] + first[3] == 122.0 and (under[0], under[2]) == (74.0, 16.86)
+    assert apart[0] == 99.28 and len({first[3], second[3], under[3], apart[3]}) == 1  # a blank with no background parts two of them
+
+
+@pytest.mark.parametrize("scale", [1, 1.5, 2, 3])
+def test_the_edges_of_the_backgrounds_are_on_whole_pixels(scale):
+    line = [(" " * 3, on_ground(None, str(ground)), False) for ground in (1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6)]
+    svg, _, _ = build_svg([line, line, line], "t", background=False)
+    with Image.open(io.BytesIO(svg_to_png(svg, scale))) as png:
+        rgb = png.convert("RGB")
+    colors = {tuple(int(DARK.sixteen[ground][i : i + 2], 16) for i in (1, 3, 5)) for ground in range(1, 7)}
+    left, right = round((0.5 + 30) * scale) + 1, round((0.5 + 30 + 36 * 8.428) * scale) - 1
+    top, bottom = round((0.5 + 58 + 14 - 16) * scale) + 1, round((0.5 + 58 + 14 - 16 + 3 * 22) * scale) - 1
+    inside = {rgb.getpixel((x, y)) for x in range(left, right) for y in range(top, bottom)}
+    assert inside == colors  # no pixel between two rectangles, or between two rows, shows the window or a blend of two colors
+
+
+# The scale, the canvas, the columns of the window, then the columns where a red background starts and where a green one follows it: with
+# these, the right edge that a renderer computes for the red one, from its left edge and its width, is not the left edge of the green one
+EDGES = [(5, True, 120, 1, 32), (2.5, False, 120, 1, 32), (1.5, True, 170, 2, 145), (1.25, False, 108, 2, 77)]
+
+
+@pytest.mark.parametrize(("scale", "canvas", "cols", "first", "edge"), EDGES)
+def test_two_backgrounds_that_touch_show_no_pixel_of_the_window_between_them(scale, canvas, cols, first, edge):
+    line = [(" " * first, None, False), (" " * (edge - first), on_ground(None, "1"), False), (" " * (cols - edge), on_ground(None, "2"), False)]
+    svg, _, _ = build_svg([line], "t", background=canvas)
+    with Image.open(io.BytesIO(svg_to_png(svg, scale))) as png:
+        rgb = png.convert("RGB")
+    red, green = (tuple(int(DARK.sixteen[ground][i : i + 2], 16) for i in (1, 3, 5)) for ground in (1, 2))
+    top = (44 if canvas else 0.5) + 58 + 14 - 16  # of the row: the canvas, the title bar and the space under it
+    row = [rgb.getpixel((x, round((top + 11) * scale))) for x in range(rgb.width)]
+    assert red in row and green in row
+    assert set(row[row.index(red) : len(row) - row[::-1].index(green)]) == {red, green}
+
+
+def test_reverse_video_swaps_the_text_and_its_background():
+    lines = [
+        [
+            (" top ", on_ground(None, None, reverse=True), False),
+            (" FAIL ", on_ground("1", None, reverse=True), True),
+            ("x", on_ground("0", "2", reverse=True), False),
+        ]
+    ]
+    dark, _, _ = build_svg(lines, "t")
+    # the text has the color of the window on the color that it had, and a text on a background takes the place of that background
+    assert [color for *_, color in rectangles(dark)] == ["#c9d1d9", RED_SHADE, "#000000"]
+    assert (
+        f'fill="#0d1117"> top </tspan><tspan x="116.14" fill="#0d1117" font-weight="bold"> FAIL </tspan><tspan x="166.71" fill="{GREEN_SHADE}">x</tspan>'
+        in dark
+    )
+    light, _, _ = build_svg(lines, "t", theme=LIGHT)
+    assert [color for *_, color in rectangles(light)] == ["#24292f", "#cf222e", "#000000"]
+    assert 'fill="#ffffff"> top </tspan><tspan x="116.14" fill="#ffffff" font-weight="bold"> FAIL </tspan><tspan x="166.71" fill="#1a7f37">x</tspan>' in light
+    assert re.sub(r"#[0-9a-f]{6}", "", light) == re.sub(r"#[0-9a-f]{6}", "", dark)  # the same shapes at the same places
+
+
+def test_a_wide_character_and_one_that_the_font_lacks_keep_their_background():
+    svg, _, _ = build_svg([[("日本", on_ground(None, "1"), False), ("a✨b", on_ground("0", "2"), False)]], "t")
+    assert [(x, width) for x, _, width, _, _ in rectangles(svg)] == [(74.0, 33.71), (107.71, 33.71)]  # four columns each
+    assert '<tspan x="107.71" fill="#000000">a</tspan><tspan x="116.14" fill="#000000">✨</tspan><tspan x="133.0" fill="#000000">b</tspan>' in svg
+    # a character that is never drawn takes no column: it has no background either
+    assert not rectangles(build_svg([[("a", None, False), ("\u2028", on_ground(None, "1"), False)]], "t")[0])
+
+
+ALL_WINDOWS = [theme for pair in THEMES.values() for theme in pair]
+WINDOW_NAMES = [f"{name}{light}" for name in THEMES for light in ("", "-light")]
+SIXTEEN = [str(number) for number in range(16)]
+
+
+@pytest.mark.parametrize("theme", ALL_WINDOWS, ids=WINDOW_NAMES)
+def test_a_background_has_the_colors_of_a_terminal_where_black_is_black(theme):
+    six = [theme.shades[color] for color in (RED, GREEN, YELLOW, BLUE, PURPLE, CYAN)]
+    # the six colors keep the shade of the theme, bright or not; black, white and the two grays are the same in every theme
+    assert theme.sixteen == ("#000000", *six, "#c0c0c0", "#808080", *six, "#ffffff")
+    assert set(theme.shades) == {FG, MUTED, *ANSI}  # they are not shades: a shade is what a text has on the window
+    assert [theme.ground(on_ground(None, ground)) for ground in SIXTEEN] == list(theme.sixteen)
+    assert theme.ground(RED) is None and theme.ground(None) is None and theme.ground(DIMMED + RED) is None and theme.ground("#123456") is None
+
+
+@pytest.mark.parametrize("theme", ALL_WINDOWS, ids=WINDOW_NAMES)
+def test_each_text_can_be_read_on_each_background_of_a_theme(theme):
+    for ground in SIXTEEN:
+        for text in (None, *SIXTEEN):
+            for reverse in (False, True):
+                ink, behind = theme.both(on_ground(text, ground, reverse=reverse))
+                true = (theme.shades[FG] if text is None else theme.sixteen[int(text)], theme.sixteen[int(ground)])[:: -1 if reverse else 1]
+                assert behind == true[1] and contrast(ink, behind) >= 3, (text, ground, reverse, ink, behind)
+                # the text has its color where that one can be read, and if not the one of black and white that is read best
+                best = max("#000000", "#ffffff", key=lambda strong: contrast(strong, behind))
+                assert ink == (true[0] if contrast(true[0], behind) >= 3 else best), (text, ground, reverse, ink, behind)
+    for text in (None, *SIXTEEN):  # reverse video alone: the color of the window on the shade that the text has there
+        plain = None if text is None else ANSI[int(text)]
+        assert theme.both(on_ground(text, None, reverse=True)) == (theme.window, theme.shade(plain))
+        assert theme.both(on_ground(text, None, reverse=True, dim=True)) == (theme.window, theme.shade(DIM if plain in (None, FG, DIM) else DIMMED + plain))
+
+
+def test_on_a_background_black_is_black_and_a_text_that_is_hard_to_read_there_is_black_or_white():
+    # black on green, as ls and apt write it: the black is one, though a black text on the window is a gray
+    assert DARK.both(on_ground("0", "2")) == ("#000000", GREEN_SHADE) and DARK.shade(ANSI[0]) == "#6e7681"
+    assert DARK.shade(on_ground("0", "2")) == "#000000" and DARK.ground(on_ground("0", "2")) == GREEN_SHADE
+    # white on blue and blue on green, as ls writes them, and a text of the default color on red: none can be read as it is
+    assert contrast("#c0c0c0", DARK.shades[BLUE]) < 3 and DARK.both(on_ground("7", "4")) == ("#000000", DARK.shades[BLUE])
+    assert contrast(DARK.shades[BLUE], GREEN_SHADE) < 3 and DARK.both(on_ground("4", "2")) == ("#000000", GREEN_SHADE)
+    assert contrast("#c9d1d9", RED_SHADE) < 3 and DARK.both(on_ground(None, "1")) == ("#000000", RED_SHADE)
+    assert LIGHT.both(on_ground(None, "1")) == ("#ffffff", "#cf222e") and LIGHT.both(on_ground("15", "4")) == ("#ffffff", "#0969da")
+    # a text that can be read keeps its color: yellow on black, white on bright black
+    assert DARK.both(on_ground("3", "0")) == (DARK.shades[YELLOW], "#000000") and DARK.both(on_ground("15", "8")) == ("#ffffff", "#808080")
+
+
+def test_the_colors_that_a_program_chose_are_drawn_as_they_are_on_a_background():
+    for theme in (DARK, LIGHT):
+        # a pale color is not darkened on a light window as a text on the window is, and a pair that is hard to read stays as it is
+        assert theme.both(on_ground("#ffffff", "#000000")) == ("#ffffff", "#000000") and theme.both(on_ground("#333333", "#222222")) == ("#333333", "#222222")
+        assert theme.both(on_ground("1", "#005f00")) == (theme.shades[RED], "#005f00") and theme.both(on_ground("#eeeeee", "7")) == ("#eeeeee", "#c0c0c0")
+        assert theme.both(on_ground(None, "#eeeeee")) == (theme.shades[FG], "#eeeeee")
+    assert LIGHT.shade("#ffffff") == "#777777"  # on the window
+
+
+def test_a_dim_text_on_a_background_is_drawn_nearer_to_its_background():
+    for theme in (DARK, LIGHT):
+        for text, ground in (("0", "2"), ("15", "0"), ("#ffffff", "#005f00"), ("3", "8")):
+            (ink, behind), (dim, same) = theme.both(on_ground(text, ground)), theme.both(on_ground(text, ground, dim=True))
+            assert same == behind and 3 <= contrast(dim, behind) < 0.9 * contrast(ink, behind), (text, ground, ink, dim)
+            assert all(min(a, b) <= c <= max(a, b) for a, b, c in zip(parts(ink), parts(behind), parts(dim), strict=True))
+    assert DARK.both(on_ground("0", "2", dim=True)) == ("#1d4621", GREEN_SHADE)  # a third of the way from black to the green
+
+
+def test_in_reverse_video_the_dim_color_is_behind_the_text_whatever_the_background_was():
+    # the dim color is the one that the text had, and reverse video puts it behind: the text that is read is not dim
+    assert DARK.both(on_ground("0", "2", reverse=True, dim=True)) == (GREEN_SHADE, "#1d4621")
+    assert DARK.both(on_ground("0", "2", reverse=True)) == (GREEN_SHADE, "#000000")
+    # a terminal whose window is its black: the default background and the black one are one color, and the two are drawn alike
+    sixteen = ["#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cdcd", "#e5e5e5", *["#7f7f7f"] * 8]
+    terminal = recolored(DARK, "#e5e5e5", "#000000", sixteen)
+    for text in (None, "1", "7"):
+        on_the_window = terminal.both(on_ground(text, None, reverse=True, dim=True))
+        assert on_the_window == terminal.both(on_ground(text, "0", reverse=True, dim=True)), text
+        assert on_the_window[0] == "#000000" and on_the_window[1] not in ("#000000", "#e5e5e5", *sixteen)
+
+
+def test_a_pair_with_a_color_that_the_terminal_did_not_give_is_made_easy_to_read_as_in_a_theme():
+    given = ["#000000", "#cd0000", "#00cd00", "#cdcd00", None, "#cd00cd", "#00cdcd", None, *["#7f7f7f"] * 8]
+    # as the command line fills them in: the shade of the theme for a text on the window, and its color for a background
+    colors = [color or DARK.shade(ANSI[number]) for number, color in enumerate(given)]
+    grounds = [color or DARK.sixteen[number] for number, color in enumerate(given)]
+    terminal = recolored(DARK, "#c9d1d9", "#0d1117", colors, grounds, lent=[4, 7])
+    blue = DARK.shades[BLUE]
+    # white on blue, neither given: the white of the theme cannot be read on its blue, and the terminal shows another pair there
+    assert contrast("#c0c0c0", blue) < 3 and terminal.both(on_ground("7", "4")) == ("#000000", blue)
+    assert terminal.both(on_ground("1", "4")) == ("#000000", blue) and contrast("#cd0000", blue) < 3  # one of the two is enough
+    assert terminal.both(on_ground("4", "5")) == ("#ffffff", "#cd00cd") and contrast(blue, "#cd00cd") < 3
+    assert terminal.both(on_ground("4", None, reverse=True)) == ("#0d1117", blue)  # a pair that is read stays as it is
+    # the pairs that the terminal gave are drawn as they are, hard to read or not: a picture shows what that terminal shows
+    assert contrast("#cd0000", "#cd00cd") < 3 and terminal.both(on_ground("1", "5")) == ("#cd0000", "#cd00cd")
+    assert recolored(DARK, "#c9d1d9", "#0d1117", colors, grounds).both(on_ground("7", "4")) == ("#c0c0c0", blue)  # all of them given
+
+
 def parts(color):
     """The red, green and blue of a color, from 0 to 1."""
     return [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -336,6 +531,23 @@ def test_a_theme_takes_the_colors_of_a_terminal_and_keeps_its_title_bar_and_its_
         f'rx="12" fill="{background}"/>' in svg and f'<tspan fill="{foreground}">text</tspan><tspan fill="{palette[9]}" font-weight="bold">red</tspan>' in svg
     )
     assert f'<stop offset="0" stop-color="{theme.canvas[0]}"/>' in svg
+
+
+@pytest.mark.parametrize(("foreground", "background", "palette"), [DRACULA, PAPER], ids=["dark", "light"])
+def test_with_the_colors_of_a_terminal_a_text_on_a_background_has_these_colors_as_they_are(foreground, background, palette):
+    theme = recolored(THEMES["mac"][foreground == PAPER[0]], foreground, background, palette)
+    assert theme.sixteen == tuple(palette)
+    for text, ground in (("0", "2"), ("7", "4"), ("4", "2"), ("1", "1"), ("15", "0")):  # one that is hard to read there too
+        assert theme.both(on_ground(text, ground)) == (palette[int(text)], palette[int(ground)])
+        assert theme.both(on_ground(text, ground, reverse=True)) == (palette[int(ground)], palette[int(text)])
+    assert theme.both(on_ground(None, "1")) == (foreground, palette[1])
+    # in reverse video alone, the window on the color of the text: a bright color and black are the ones of the terminal there too
+    assert theme.both(on_ground(None, None, reverse=True)) == (background, foreground)
+    assert [theme.both(on_ground(text, None, reverse=True)) for text in ("1", "9", "0")] == [(background, palette[n]) for n in (1, 9, 0)]
+    # a color that the terminal did not give is given apart for a background: the shade of a theme is made for a text on the window
+    grounds = ["#000000", *palette[1:]]
+    other = recolored(THEMES["mac"][foreground == PAPER[0]], foreground, background, ["#6e7681", *palette[1:]], grounds)
+    assert other.shade("#6e7681") == "#6e7681" and other.palette[0] == "#6e7681" and other.both(on_ground("0", "2")) == ("#000000", palette[2])
 
 
 # What the specification of each scheme gives a terminal, for its dark window then its light one: the color of the text, the one of the

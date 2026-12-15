@@ -7,7 +7,9 @@ from html import escape
 from .glyphs import columns, pieces, shortened
 from .theme import ADVANCE, BAR, CHAR_WIDTH, CYAN, DARK, FG, FONT_FAMILY, FONT_SIZE, LINE_HEIGHT, MIN_COLS, MUTED, OUTER, PAD, TITLE_SIZE, TITLE_X, Style, Theme
 
-Segment = tuple[str, str | None, bool]  # text, color (one of the theme or "#rrggbb", None: default foreground), bold
+# Text, color (one of the theme or "#rrggbb", None: default foreground), bold. The color of a text that has a background of its
+# own says both: a theme tells what each is drawn with.
+Segment = tuple[str, str | None, bool]
 Line = list[Segment]  # an empty list is a blank line
 BOLD = ' font-weight="bold"'
 RADIUS = 12  # of the corners of the window
@@ -16,6 +18,7 @@ HANDLE_GAP = 3  # columns left empty between the title and the handle at the rig
 NO_MARGIN = 0.5  # around a window drawn without its background: the outer half of its border, and nothing empty around it
 BUTTON_GAP = 16  # left empty between the buttons at the right end of a title bar and what is written before them
 UNDER = 16  # left empty in a window under its last line
+RISE = 16  # of a row over the line on which its text is written: a row is LINE_HEIGHT high, and what hangs under that line has the rest
 # Between two windows of one picture. It is more than the glow of a window reaches above it: the window over it stays as it is drawn alone.
 WINDOW_GAP = 32
 # The sign between the two names of the prompt of Kali. The font of pyclishot lacks it: each system would draw it with a font
@@ -28,14 +31,15 @@ KALI_SIGN = "㉿"
 UNDRAWABLE = dict.fromkeys([*range(0x09), 0x0B, 0x0C, *range(0x0E, 0x20), *range(0x7F, 0xA0), 0x2028, 0x2029, *range(0xD800, 0xE000), 0xFFFE, 0xFFFF])
 
 
-def placed(line: Line, x: float, advance: float, theme: Theme) -> str | None:
+def placed(line: Line, x: float, advance: float, theme: Theme, always: bool = False) -> str | None:
     """The <tspan> elements of a line that has a character to draw apart, each with its place; None for a plain line.
 
     Where the font lacks a character, the renderer takes it from a font of the system, and may then draw all the
     text around it with that font. So such a character is drawn alone, and the text after it starts on its column.
+    With `always`, a plain line is placed too: each of its texts starts on its column, whatever the font that draws it.
     """
     parts = [(pieces(text, bold), color, bold) for text, color, bold in line]
-    if all(plain for cut, _, _ in parts for _, _, plain in cut):
+    if not always and all(plain for cut, _, _ in parts for _, _, plain in cut):
         return None
     out, column = [], 0
     for cut, color, bold in parts:
@@ -61,6 +65,32 @@ def without_signs(line: Line) -> tuple[Line, list[tuple[int, str | None, bool]]]
         column += columns(last)
         kept.append((text.replace(KALI_SIGN, "  "), color, bold))
     return kept, signs
+
+
+def grounds(line: Line, x: float, y: float, theme: Theme) -> list[str]:
+    """The rectangles behind the texts of a line that have a background of their own: the line starts at `x` and is written on `y`.
+
+    A rectangle is as high as a row, so that the backgrounds of two lines touch, and texts of one background that follow each
+    other share one. Its edges are drawn on whole pixels: a renderer else blends each edge with what is under it, and the window
+    shows between two rectangles that touch. Each rectangle is a path that names its two edges: a `<rect>` gives its width, and a
+    renderer that adds it to the left edge may find another number than the one where the next rectangle starts, one pixel apart.
+    """
+    spans: list[tuple[int, int, str]] = []  # the first column, the column after the last one, the color
+    column = 0
+    for text, color, _ in line:
+        size = columns(text)
+        if ground := theme.ground(color):
+            if spans and spans[-1][1:] == (column, ground):
+                spans[-1] = (spans[-1][0], column + size, ground)
+            else:
+                spans.append((column, column + size, ground))
+        column += size
+    edges = [(round(x + first * CHAR_WIDTH, 2), round(x + after * CHAR_WIDTH, 2), ground) for first, after, ground in spans]
+    return [
+        f'<path d="M{left},{y - RISE}H{right}V{y - RISE + LINE_HEIGHT}H{left}z" fill="{ground}" shape-rendering="crispEdges"/>'
+        for left, right, ground in edges
+        if right > left  # a character that is not drawn takes no column
+    ]
 
 
 def kali_sign(x: float, y: float, color: str, bold: bool) -> str:
@@ -228,7 +258,11 @@ def framed(lines: list[Line], title: str | None, social: str, plain: bool, theme
     for line in lines:
         if line:
             line, signs = without_signs(line)
-            spans = placed(line, x0, CHAR_WIDTH, theme)
+            behind = grounds(line, x0, row, theme)
+            svg += behind
+            # On a background, each text starts on its column: the SVG may be drawn with another font, whose letters have another
+            # width, and a text that follows the one before it would then leave its background.
+            spans = placed(line, x0, CHAR_WIDTH, theme, always=bool(behind))
             spans = spans or "".join(f'<tspan fill="{theme.shade(color)}"{BOLD if bold else ""}>{escape(text)}</tspan>' for text, color, bold in line)
             svg.append(f'<text x="{x0}" y="{row}" font-size="{FONT_SIZE}" xml:space="preserve">{spans}</text>')
             svg += [kali_sign(x0 + column * CHAR_WIDTH, row, theme.shade(color), bold) for column, color, bold in signs]

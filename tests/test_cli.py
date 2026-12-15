@@ -21,6 +21,9 @@ from pyclishot.cli import main
 from pyclishot.colors import QUESTIONS, Colors
 from pyclishot.theme import ANSI, BLUE, BUTTONS, CYAN, DARK, DIM, GREEN, KALI, LIGHT, MUTED, PURPLE, RED, THEMES, WHITE, YELLOW, recolored
 
+# What programs write on a background: black on green then a text of the default color, blanks on red, and a line in reverse video.
+BACKGROUNDS = "\x1b[30;42m PASS \x1b[0m 12 tests\n\x1b[41m      \x1b[0m\n\x1b[7m top  \x1b[0m\n"
+
 EXAMPLES = Path(__file__).parent.parent / "examples"
 GIT_OUTPUT = f"@{EXAMPLES / 'git/git.ansi'}"
 GIT = ["git log --oneline --graph -8", GIT_OUTPUT]
@@ -32,6 +35,7 @@ DOCKER = [
 PYTEST = ["--cols", "110", "--head", "6", "--tail", "3", "pytest --no-header -v tests/test_svg.py", f"@{EXAMPLES / 'pytest/pytest.ansi'}"]
 UNICODE = ["-t", "Unicode support - emoji, accents, 日本語, 한국어", "./build-docs.sh", f"@{EXAMPLES / 'unicode/docs.ansi'}"]
 GREP = ['git grep -n "^def " src/pyclishot/cli.py', f"@{EXAMPLES / 'grep/grep.ansi'}"]  # lines longer than the terminal
+DIFF = ["git diff", f"@{EXAMPLES / 'diff/diff.ansi'}"]  # blanks on a red background
 WINDOWS = [
     "-t", "pytest - before the fix", "pytest -q", f"@{EXAMPLES / 'windows/before.ansi'}",
     "-t", "pytest - after the fix", "pytest -q", f"@{EXAMPLES / 'windows/after.ansi'}",
@@ -90,6 +94,8 @@ def shown(svg_path):
         ("git/git-bash", ["--theme", "bash", *GIT]),
         ("git/git-branch-custom", ["--git-branch-custom", "main", *GIT]),
         ("grep/grep", GREP),
+        ("diff/diff", DIFF),
+        ("diff/diff-light", ["--light", *DIFF]),
         ("docker/docker", DOCKER),
         ("pytest/pytest", PYTEST),
         ("windows/windows", WINDOWS),
@@ -180,6 +186,88 @@ def test_no_background_draws_the_window_alone_on_a_transparent_picture(tmp_path,
     svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
     assert "url(#bg)" not in svg and "stroke-opacity" not in svg
     assert f'rx="12" fill="{theme.window}"/>' in svg and theme.canvas[0] not in svg
+
+
+@pytest.mark.parametrize(
+    ("theme", "options", "scale"),
+    [(DARK, ["--scale", "1"], 1), (LIGHT, ["--scale", "1", "--light"], 1), (DARK, [], 2)],  # the last one at the default scale
+)
+def test_the_background_of_a_text_is_drawn_behind_it(tmp_path, theme, options, scale):
+    (tmp_path / "saved.txt").write_text(BACKGROUNDS)
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), *options, "show", f"@{tmp_path / 'saved.txt'}"])
+    assert shown(out.with_suffix(".svg")) == ["show", "❯ show", " PASS  12 tests", "      ", " top  "]
+    with Image.open(out) as png:
+        assert png.size == (654 * scale, 250 * scale)
+        rgb = png.convert("RGB")
+    green, red, text = theme.shades[GREEN], theme.shades[RED], theme.shade(None)
+
+    def at(x, y):
+        return rgb.getpixel((round(x * scale), round(y * scale)))
+
+    # The lines start at 74, and a row is 22 high: the one of the first line of the output goes from 122 to 144.
+    # Its first six columns are green, 8.428 each, with a blank at each end: the text is black there, and the window comes after it
+    assert close_to(at(78, 133), green, 4) and close_to(at(120, 133), green, 4) and close_to(at(129, 133), theme.window, 4)
+    word = [at(x, y) for x in range(83, 116) for y in range(124, 142)]
+    assert any(close_to(pixel, "#000000", 40) for pixel in word) and all(close_to(pixel, green, 4) or sum(pixel) < sum(at(78, 133)) for pixel in word)
+    # the blanks on red are drawn though nothing is written there, and the rows touch: from one to the next, no pixel shows the window
+    column = [at(78, y) for y in range(123, 188)]
+    assert [close_to(pixel, color, 4) for pixel, color in zip((column[0], column[30], column[-1]), (green, red, text), strict=True)] == [True] * 3
+    assert all(any(close_to(pixel, color, 4) for color in (green, red, text)) for pixel in column)
+    assert close_to(at(129, 155), theme.window, 4) and close_to(at(78, 190), theme.window, 4)
+    # in reverse video the text has the color of the window, on the color that the text has
+    top = [at(x, y) for x in range(83, 108) for y in range(168, 186)]
+    assert any(close_to(pixel, theme.window, 40) for pixel in top) and close_to(at(120, 177), text, 4)
+
+
+def test_backgrounds_leave_no_seam_in_a_window_drawn_alone(tmp_path):
+    (tmp_path / "saved.txt").write_text(BACKGROUNDS)
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--no-background", "--scale", "1", "show", f"@{tmp_path / 'saved.txt'}"])
+    with Image.open(out) as png:
+        rgb = png.convert("RGB")
+    # without its margin the window starts at half a pixel, and so would each row: their edges are put on whole pixels
+    column = [rgb.getpixel((34, y)) for y in range(80, 143)]
+    colors = [DARK.shades[GREEN], DARK.shades[RED], DARK.shade(None)]
+    assert all(any(close_to(pixel, color, 4) for color in colors) for pixel in column)
+    assert [next(color for color in colors if close_to(pixel, color, 4)) for pixel in (column[0], column[31], column[-1])] == colors
+    row = [rgb.getpixel((x, 105)) for x in range(32, 80)]
+    assert all(close_to(pixel, DARK.shades[RED], 4) for pixel in row) and close_to(rgb.getpixel((84, 105)), DARK.window, 4)
+
+
+@pytest.mark.parametrize("window", ["dark", "light"])
+def test_with_the_colors_of_a_terminal_a_background_has_these_colors(tmp_path, window):
+    held = json.loads(DRACULA.read_text(encoding="utf-8")) if window == "dark" else PAPER
+    foreground, background, palette = held["foreground"], held["background"], held["colors"]
+    (tmp_path / "mine.json").write_text(json.dumps(held), encoding="utf-8")
+    (tmp_path / "saved.txt").write_text("\x1b[37;44m sticky \x1b[0m \x1b[41m error \x1b[0m \x1b[7m top \x1b[0m \x1b[48;5;236;38;5;250m far \x1b[0m\n")
+    out = tmp_path / "shot.png"
+    main(["-o", str(out), "--colors", str(tmp_path / "mine.json"), "show", f"@{tmp_path / 'saved.txt'}"])
+    svg = out.with_suffix(".svg").read_text(encoding="utf-8")
+    # white on blue as that terminal shows it, hard to read or not; the text and the window swapped; the colors that are not among the 16 as they are
+    assert f'fill="{palette[7]}"> sticky </tspan>' in svg and f'fill="{foreground}"> error </tspan>' in svg
+    assert f'fill="{background}"> top </tspan>' in svg and 'fill="#bcbcbc"> far </tspan>' in svg
+    assert re.findall(r'z" fill="(#[0-9a-f]{6})" shape-rendering', svg) == [palette[4], palette[1], foreground, "#303030"]
+    with Image.open(out) as png:
+        rgb = png.convert("RGB")  # at the default scale
+    assert close_to(rgb.getpixel((2 * 78, 2 * 133)), palette[4], 4) and close_to(rgb.getpixel((2 * 78, 2 * 150)), background, 4)
+
+
+def test_a_background_color_that_the_terminal_does_not_give_is_the_one_of_the_theme(tmp_path, monkeypatch, capsys, terminal):
+    monkeypatch.chdir(tmp_path)
+    saved = "\x1b[30;42m ok \x1b[0m \x1b[30mblack\x1b[0m \x1b[31;40m red \x1b[0m \x1b[37;44m sticky \x1b[0m \x1b[31;45m both \x1b[0m\n"
+    (tmp_path / "saved.txt").write_text(saved)
+    terminal.tells(Colors("#f8f8f2", "#282a36", [None, "#ff5555", None, None, None, "#ff79c6", *[None] * 10]))
+    main(["-o", "shot.svg", "--colors", "terminal", "show", "@saved.txt"])
+    assert capsys.readouterr().err.startswith("pyclishot: the terminal did not give 14 of its 16 colors")
+    svg = (tmp_path / "shot.svg").read_text(encoding="utf-8")
+    # On the window a black text has the gray of the theme, which can be read there. On a background it is black, and the green
+    # is the one of the theme: the gray would be hard to read on it. The red is the one of the terminal, on black
+    assert f'fill="{DARK.shade(DIM)}">black</tspan>' in svg and 'fill="#000000"> ok </tspan>' in svg and 'fill="#ff5555"> red </tspan>' in svg
+    # White on blue, which the terminal gave neither of: the pair is the one of the theme, where the text is made easy to read.
+    # Red on magenta, which it gave both of, is drawn as that terminal shows it
+    assert 'fill="#000000"> sticky </tspan>' in svg and 'fill="#ff5555"> both </tspan>' in svg
+    assert re.findall(r'z" fill="(#[0-9a-f]{6})" shape-rendering', svg) == [DARK.shades[GREEN], "#000000", DARK.shades[BLUE], "#ff79c6"]
 
 
 @pytest.mark.parametrize(("theme", "light"), [(DARK, []), (LIGHT, ["--light"])])

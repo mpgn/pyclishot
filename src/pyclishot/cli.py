@@ -403,7 +403,8 @@ def colored(name: str, source: str, keep: Path | None) -> Theme:
     """The theme `name` with the colors of the terminal that pyclishot runs in, or with those of the file `source`.
 
     The window is the light one of the theme when the background of these colors is brighter than their text. A color that the
-    terminal did not give is the one of the theme. With `keep`, the colors of the picture are written in that file.
+    terminal did not give is the one of the theme: its shade for a text, and for the background of a text the color that the
+    theme has there. With `keep`, the colors of the picture are written in that file.
     """
     try:
         found = colors.asked() if source == "terminal" else colors.read(source)
@@ -420,7 +421,8 @@ def colored(name: str, source: str, keep: Path | None) -> Theme:
             keep.write_text(colors.text(colors.Colors(found.foreground, found.background, palette)), encoding="utf-8", newline="\n")
         except OSError as e:
             fail(f"cannot write {keep}: {e.strerror}")
-    return recolored(theme, found.foreground, found.background, palette)
+    grounds = [color or theme.sixteen[number] for number, color in enumerate(found.palette)]
+    return recolored(theme, found.foreground, found.background, palette, grounds, map(int, missing))
 
 
 def main(argv: Sequence[str] | None = None) -> None:

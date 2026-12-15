@@ -62,6 +62,10 @@ pyclishot -o windows.png \
 # grep: two lines are longer than the 120 columns of the terminal, and the window is as wide as the longest one
 pyclishot -o grep.png 'git grep -n "^def " src/pyclishot/cli.py' @grep.ansi
 
+# diff: git writes the blanks that end a line on a red background, so that they are seen. A text keeps the background that a program gives it
+pyclishot -o diff.png "git diff" @diff.ansi
+pyclishot -o diff-light.png --light "git diff" @diff.ansi
+
 # docker
 pyclishot -o docker.png -t "docker - ghcr.io/pennyw0rth/netexec:latest" \
     --highlight ghcr.io/pennyw0rth/netexec \
