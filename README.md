@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo-title-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo-title-light.png">
-    <img src="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo-title-light.png"
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/logo-title-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/logo-title-light.png">
+    <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/logo-title-light.png"
          width="420" alt="pyclishot, with its logo: an instant photo of a terminal prompt">
   </picture>
 </p>
