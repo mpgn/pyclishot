@@ -1,9 +1,10 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo.png"
-       width="140" alt="The logo of pyclishot: an instant photo of a terminal prompt">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo-title-dark.png">
+    <img src="https://raw.githubusercontent.com/mpgn/pyclishot/logo/assets/logo-title-light.png"
+         width="420" alt="pyclishot, with its logo: an instant photo of a terminal prompt">
+  </picture>
 </p>
-
-<h1 align="center">pyclishot</h1>
 
 <p align="center">Clean screenshots of real terminal output, in one command.</p>
 
