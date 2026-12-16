@@ -55,7 +55,7 @@ An option is done when all of this is in the same pull request:
 4. Tests of what the user gets: the files written, the pixels, the text shown. If the option changes the drawing, test it with `--light` too and at the default scale.
 5. If the option changes the drawing, an example: the picture in `examples/`, its command in `examples/README.md`, and its entry in `test_examples_are_reproduced`.
 
-`--theme terminal` is the one exception to the last point: what it draws depends on the machine, on its shell and on its terminal, so it has no picture in `examples/`. Its tests draw the prompt of `tests/shell.py`, a shell that draws the same prompt on every machine, with the colors of a file.
+`--theme terminal` is the one exception to the last point: what it draws depends on the machine, on its shell and on its terminal, so it has no picture in `examples/`. Its tests draw the prompt of `tests/shell.py`, a shell that draws the same prompt on every machine, with the colors of a file. The two pictures of it in the README are in `assets/`: they were drawn once, with the prompt of starship, and no test draws them again.
 
 ## Style
 
