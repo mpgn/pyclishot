@@ -114,8 +114,12 @@ def main() -> None:
             write("\r\x1b[K" + prompt())
         elif key == b"\x0c" and "mute" not in ways and ("vi" not in ways or escaped):
             git = None
-            if "git" in ways:  # once it is started, the system lists it under its name: it is the program sleep, and waits
+            if "git" in ways and sys.platform == "darwin":  # the program is sleep there: the system lists it once it is started
                 git = subprocess.Popen([os.environ["FAKE_GIT"], "1.2"])
+            elif "git" in ways:  # the program is Python: it says when it runs, and from then on the system lists it under its name
+                waits = "import sys, time; sys.stdout.write('.'); sys.stdout.flush(); time.sleep(1.2)"
+                git = subprocess.Popen([os.environ["FAKE_GIT"], "-c", waits], stdout=subprocess.PIPE)
+                git.stdout.read(1)
             time.sleep(0.5 * ("slow" in ways))
             write("\x1b[H\x1b[2J")
             time.sleep(0.5 * ("halting" in ways))

@@ -86,9 +86,9 @@ class Shell:
         launcher = folder / "shell"
         launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).with_name("shell.py")}" "$@"\n', encoding="utf-8")
         launcher.chmod(0o755)
-        # A program that the system lists under the name of git. Not Python: the one of macOS becomes another program when it starts,
-        # and is listed under the name of that one.
-        (folder / "git").symlink_to(shutil.which("sleep"))
+        # A program that the system lists under the name of git: Python, under that name. The Python of macOS becomes another program
+        # when it starts, and the system lists that one: there it is sleep, which a Linux may refuse to run under another name.
+        (folder / "git").symlink_to(shutil.which("sleep") if sys.platform == "darwin" else sys.executable)
         for name, value in (("SHELL", launcher), ("FAKE_LOG", self.log), ("FAKE_GIT", folder / "git"), ("FAKE_SHELL", "")):
             monkeypatch.setenv(name, str(value))
         self.path = str(launcher)
