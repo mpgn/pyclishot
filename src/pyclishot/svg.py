@@ -37,8 +37,8 @@ SIGN = re.compile(f"[{KALI_SIGN}{JOINTS}{BRANCH_SIGN}]")
 BLOCK_OF = {"\ue0b0": -1, "\ue0b4": -1, "\ue0b2": 1, "\ue0b6": 1}
 LAP = 0.5  # of a joint over the block that it ends: the edge of a shape is blended with what is under it, which is then that same color
 # The other icons of such a prompt are in the part of Unicode that is left to each font. The fonts that have them agree on which is
-# which, since they are made from one set, Nerd Fonts: the one that has nothing else draws them. Left to choose, a renderer takes
-# the first font that has the character, and that font may have another sign there.
+# which, since they are made from one set, Nerd Fonts: the one that has nothing else draws them, and it comes with pyclishot. Left
+# to choose, a renderer takes the first font of the machine that has the character, and that font may have another sign there.
 ICONS = "Symbols Nerd Font"
 
 # Code points that cannot be drawn. XML 1.0 forbids the control characters, the halves of a pair and the last two

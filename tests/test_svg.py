@@ -4,11 +4,14 @@ import colorsys
 import io
 import re
 from dataclasses import replace
+from importlib.resources import files
 from xml.dom import minidom
 
 import pytest
+import resvg_py
 from PIL import Image, ImageChops
 
+from pyclishot.glyphs import FONTS, ICON_FONT
 from pyclishot.render import svg_to_png
 from pyclishot.svg import build_svg
 from pyclishot.terminal import palette_color
@@ -848,6 +851,16 @@ def test_an_icon_of_a_prompt_names_the_font_that_draws_it():
     assert texts(svg)[-1] == "\uf418 main \U000f0001 日本 é ✔"
     title = build_svg([[("x", None, False)]], "\uf418 main")[0]
     assert '<tspan x="134.0" fill="#aab2bc" font-family="Symbols Nerd Font">\uf418</tspan>' in title  # in a title too
+
+
+@pytest.mark.parametrize("icon", ["\uf418", "\ue606"])  # a branch, where a font of the system may have a letter, and a sign that no such font has
+def test_an_icon_of_a_prompt_is_drawn_with_the_font_that_comes_with_pyclishot(icon):
+    svg = build_svg([[(icon, None, False)]], "t", background=False)[0]
+    fonts = [str(files("pyclishot") / "fonts" / name) for name in (*FONTS, ICON_FONT)]
+    with Image.open(io.BytesIO(bytes(resvg_py.svg_to_bytes(svg_string=svg, zoom=2, font_files=fonts, skip_system_fonts=True)))) as png:
+        alone = png.convert("RGB")  # what these fonts draw when the machine has none
+    assert ImageChops.difference(pixels(svg, 2), alone).getbbox() is None  # the fonts of the machine change nothing
+    assert ImageChops.difference(alone, pixels(build_svg([[(" ", None, False)]], "t", background=False)[0], 2)).getbbox()  # and the icon is there
 
 
 def test_in_the_light_theme_a_color_too_pale_to_be_read_on_white_is_darkened():

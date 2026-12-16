@@ -15,8 +15,8 @@ Read this before you change the code or open a pull request. It says how the pro
 | `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one, and a theme with the colors of a terminal. |
 | `colors.py` | The colors of a terminal for `--colors`: asks the terminal for them, reads and writes the file that keeps them. |
 | `prompt.py` | The prompt of the user's shell for `--theme terminal`: starts the shell in a pseudo-terminal of its own, and reads the prompt that it draws there. |
-| `glyphs.py` | How many columns a character takes, and whether the bundled font draws it. |
-| `render.py` | Turns the SVG into a PNG with resvg and the bundled DejaVu Sans Mono fonts. |
+| `glyphs.py` | How many columns a character takes, and whether DejaVu Sans Mono, the bundled font of the text, draws it. |
+| `render.py` | Turns the SVG into a PNG with resvg and the bundled fonts: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt. |
 
 ## Check your change
 
