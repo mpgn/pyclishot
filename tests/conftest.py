@@ -1,6 +1,8 @@
 import os
+import shutil
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -74,3 +76,40 @@ def terminal(monkeypatch):
     monkeypatch.setattr(colors, "TERMINAL", made.name)
     yield made
     made.close()
+
+
+class Shell:
+    """The shell that draws a prompt for the tests: `tests/shell.py`, which its docstring describes, started as the one that $SHELL names."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
+        self.setenv, self.log = monkeypatch.setenv, folder / "started"
+        launcher = folder / "shell"
+        launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).with_name("shell.py")}" "$@"\n', encoding="utf-8")
+        launcher.chmod(0o755)
+        # A program that the system lists under the name of git: Python, under that name. The Python of macOS becomes another program
+        # when it starts, and the system lists that one: there it is sleep, which a Linux may refuse to run under another name.
+        (folder / "git").symlink_to(shutil.which("sleep") if sys.platform == "darwin" else sys.executable)
+        for name, value in (("SHELL", launcher), ("FAKE_LOG", self.log), ("FAKE_GIT", folder / "git"), ("FAKE_SHELL", "")):
+            monkeypatch.setenv(name, str(value))
+        self.path = str(launcher)
+
+    def draws(self, prompt: str, *ways: str) -> None:
+        """What the shell draws as its prompt, and what it does in another way than a shell: the words that `tests/shell.py` knows."""
+        self.setenv("FAKE_PROMPT", prompt)
+        self.setenv("FAKE_SHELL", ",".join(ways))
+
+    def pids(self) -> list[int]:
+        """The number of the process of each shell that was started to draw its prompt."""
+        return [int(line) for line in self.log.read_text(encoding="utf-8").splitlines()] if self.log.exists() else []
+
+    def started(self) -> int:
+        """How many times the shell was started to draw its prompt."""
+        return len(self.pids())
+
+
+@pytest.fixture
+def shell(monkeypatch, tmp_path_factory):
+    """A shell whose prompt is the same on every machine, for a test that says what it draws. Not on Windows, which has no pseudo-terminal."""
+    if run.pty is None:
+        pytest.skip("no pseudo-terminal on Windows")
+    return Shell(monkeypatch, tmp_path_factory.mktemp("shell"))

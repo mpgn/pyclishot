@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 2,700 lines of Python, in a wheel under 500 kB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,300 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -40,7 +40,7 @@ pipx install pyclishot
 uv tool install pyclishot
 ```
 
-There is nothing else to install. `pyclishot` does not use a browser, and its font (DejaVu Sans Mono) ships with the package.
+There is nothing else to install. `pyclishot` does not use a browser, and its fonts ship with the package: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt.
 
 ## Use it
 
@@ -79,7 +79,20 @@ pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
        width="49%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
 </p>
 
-A theme is a look, and nothing more: the command still runs in your own shell. More in the documentation: [a light window](https://www.pyclishot.wiki/the-window/light-window), [each theme with its picture](https://www.pyclishot.wiki/the-window/themes), [the colors of your own terminal](https://www.pyclishot.wiki/the-window/terminal-colors).
+These themes are looks, and nothing more: the command still runs in your own shell. More in the documentation: [a light window](https://www.pyclishot.wiki/the-window/light-window), [each theme with its picture](https://www.pyclishot.wiki/the-window/themes), [the colors of your own terminal](https://www.pyclishot.wiki/the-window/terminal-colors).
+
+`--theme terminal` is your own terminal instead: the default window, with the colors of the terminal that `pyclishot` runs in and the prompt that your shell draws before a command. Below, the same command in two terminals whose shell draws its prompt with starship: its default prompt, and one made of blocks.
+
+```bash
+pyclishot -o status.png --theme terminal "git status"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/terminal-starship.png"
+       width="49%" alt="The output of git status drawn by pyclishot after the prompt that the shell draws: the default prompt of starship, on two lines, with the folder, the git branch and the versions of the package and of Python">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/terminal-starship-blocks.png"
+       width="49%" alt="The same output after another prompt of starship: colored blocks joined by arrows, with the user, the folder, the git branch, the version of Python and the time">
+</p>
 
 ### Several windows in one picture
 
@@ -130,12 +143,12 @@ The files of all the pictures of this page are in [`examples/`](https://github.c
 | `--hidden N[,N...]` | Run the commands that have these numbers, but do not draw them: neither the command nor what it prints. `--hidden 2,4` hides the second command and the fourth one. The commands are counted from 1, in the order in which you give them, over all the windows. For a command that only prepares what the next one shows: a `git checkout` between two runs of the tests, for example. Repeat the option to give more numbers. |
 | `--cols N` | Fix the width of the terminal at `N` columns: the commands see it, and a longer line goes on at the start of the next one, be it a line of the output or the command itself. Without this option, the commands see 120 columns and a longer line is kept whole: the window gets wider for it, up to 210 columns. A command that is longer still is cut at the width of the output, 120 columns at least. |
 | `--scale N` | Size of the PNG. `1` is the natural size. `2`, the default, has twice as many pixels in each direction and stays sharp on high-density screens. |
-| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, `exegol`, the same window with the prompt of Exegol, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. |
-| `--light` | Draw a light window: dark text on white, or on cream in `dracula` and `solarized`. Each theme has one. Not with `--colors`: the window is then light when the background of these colors is lighter than their text. |
-| `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
+| `--theme NAME` | Draw another window in place of `mac`, the default: `mac-brown`, `dracula` or `solarized`, the same window in other colors, `exegol`, the same window with the prompt of Exegol, or the window of another terminal, `kali`, `powershell` or `bash`. The title bar with its buttons, the prompt before each command, the colors of the text and the colors of a command as it is typed are the ones of that terminal. The command still runs in your own shell. `terminal` is your own terminal: the default window with the colors of the terminal that `pyclishot` runs in, as `--colors terminal` takes them, and before each command the prompt that your shell draws, with its colors, its backgrounds and what it shows of the folder or of git. To read that prompt, `pyclishot` starts the shell that `$SHELL` names, bash, zsh or fish for example: once before the commands run, and again after each command that ran. What the shell prints when it starts is not drawn. A prompt that writes at the right end of the line keeps the window as wide as the terminal, 120 columns unless `--cols` gives another width. Where the terminal does not tell its colors, the window has the default ones, and `pyclishot` says so. The icons of a prompt are drawn with the font Symbols Nerd Font, which comes with `pyclishot`: they are the same on a machine that does not have that font. Not with `--light`, `--git-branch` or `--git-branch-custom`, and not on Windows. |
+| `--light` | Draw a light window: dark text on white, or on cream in `dracula` and `solarized`. Each theme has one. Not with `--colors` or `--theme terminal`: the window is then light when the background of the colors of the terminal is lighter than their text. |
+| `--colors terminal` | Draw the window with the colors of the terminal that `pyclishot` runs in, in place of the ones of the theme: the color of its text, the color of its background and its 16 colors, as you see them there. The title bar, the buttons and the prompt stay the ones of `--theme`: for the prompt of your shell too, give `--theme terminal`. Where there is no terminal, or one that does not tell its colors, `pyclishot` says so and draws nothing. |
 | `--colors FILE` | The same, with the colors that `FILE` holds: a file that `--save-colors` wrote, or one that you wrote in the same way. For a script, for CI, and for a terminal that does not tell its colors. |
 | `--save-colors FILE` | With `--colors`, write the colors of the picture in `FILE`, for `--colors FILE`. |
-| `--git-branch` | Write the git branch of the current folder in the prompt, where the shell of the theme shows one: `main ❯` in the default window, `user@ubuntu:~ (main)$` in `bash`. `pyclishot` asks git for it before each command: after a command that changes the branch, the prompt has the new one. Where no branch is checked out, the prompt has the short hash of the commit. Outside a git repository, `pyclishot` says so and draws nothing. |
+| `--git-branch` | Write the git branch of the current folder in the prompt, where the shell of the theme shows one: `main ❯` in the default window, `user@ubuntu:~ (main)$` in `bash`. `pyclishot` asks git for it before each command: after a command that changes the branch, the prompt has the new one. Where no branch is checked out, the prompt has the short hash of the commit. Outside a git repository, `pyclishot` says so and draws nothing. Not with `--theme terminal`: its prompt is the one of your shell, which shows a branch or not. |
 | `--git-branch-custom NAME` | The same, with `NAME` as the branch: git is not asked. For an output that was saved on another branch, or for a folder that is not a git repository. Not with `--git-branch`. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
@@ -154,4 +167,4 @@ The tests draw the saved outputs of `examples/` and compare the result with the 
 
 ## License
 
-BSD 2-Clause: see [LICENSE](https://github.com/mpgn/pyclishot/blob/main/LICENSE). The DejaVu Sans Mono fonts in `src/pyclishot/fonts/` keep [their own license](https://github.com/mpgn/pyclishot/blob/main/src/pyclishot/fonts/LICENSE).
+BSD 2-Clause: see [LICENSE](https://github.com/mpgn/pyclishot/blob/main/LICENSE). The fonts in `src/pyclishot/fonts/` keep their own licenses: [the one of DejaVu Sans Mono](https://github.com/mpgn/pyclishot/blob/main/src/pyclishot/fonts/LICENSE), and [those of Symbols Nerd Font](https://github.com/mpgn/pyclishot/blob/main/src/pyclishot/fonts/LICENSE-SymbolsNerdFont), the icon font of Nerd Fonts.

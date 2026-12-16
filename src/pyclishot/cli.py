@@ -13,11 +13,11 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import __version__, colors
+from . import __version__, colors, prompt
 from .render import png_size, svg_to_png
-from .run import handled, run, show
+from .run import handled, pty, run, show
 from .svg import build_svg
-from .terminal import windows
+from .terminal import Prompt, windows
 from .theme import ANSI, THEMES, Theme, light, recolored
 
 MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time grow with the pixel count
@@ -27,6 +27,8 @@ WIDEST = 210  # without --cols, a line longer than the terminal widens the windo
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does not hold: the same, and what ends a line or moves along it
+TERMINAL = "terminal"  # the theme that is the terminal of the user: the default window, with the colors of that terminal and the prompt of its shell
+DEFAULT_THEME = "mac"
 
 USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
@@ -129,11 +131,13 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
     p.add_argument(
         "--theme",
         type=str.lower,  # Kali and PowerShell are names too
-        choices=list(THEMES),
-        default="mac",
+        choices=[*THEMES, TERMINAL],
+        default=DEFAULT_THEME,
         metavar="NAME",
-        help=f"the terminal that the window looks like: {', '.join(THEMES)} (default: mac). "
-        "Each has its title bar, its prompt before a command and its colors; the commands still run in your own shell",
+        help=f"the terminal that the window looks like: {', '.join(THEMES)} (default: {DEFAULT_THEME}). "
+        "Each has its title bar, its prompt before a command and its colors; the commands still run in your own shell. "
+        f"{TERMINAL} is your own terminal: the default window with the colors of the terminal that pyclishot runs in, and the prompt "
+        "that your shell draws there before each command (not with --light, --git-branch or --git-branch-custom; not on Windows)",
     )
     p.add_argument("--light", action="store_true", help="draw the light window of the theme: dark text on white, or on cream in dracula and solarized")
     p.add_argument(
@@ -362,6 +366,17 @@ def branch_now() -> str:
     return branch
 
 
+def prompted(cols: int, theme: Theme) -> Prompt:
+    """The prompt that the shell of the user draws now, in a terminal `cols` columns wide. Raises prompt.Refused when the shell draws none.
+
+    With the colors of a terminal in `theme`, the prompt has these colors as they are.
+    """
+    drawn, whole = prompt.asked(cols, theme.palette or ANSI)
+    if not whole:
+        warn(f"pyclishot: the shell still wrote after {prompt.LIMIT:g} seconds: its prompt is drawn as it was then, and a part of it may be missing")
+    return drawn
+
+
 def timed(command: str, output: str | None, cols: int, git: bool = False, branch: str = "") -> tuple[str, str, datetime, str]:
     """A command, what it shows in a terminal `cols` columns wide unless `output` is the saved output that stands for it, and when it was run.
 
@@ -399,17 +414,21 @@ def one_file(path: Path, other: Path) -> bool:
         return False
 
 
-def colored(name: str, source: str, keep: Path | None) -> Theme:
+def colored(name: str, source: str, keep: Path | None, needed: bool = True) -> Theme:
     """The theme `name` with the colors of the terminal that pyclishot runs in, or with those of the file `source`.
 
     The window is the light one of the theme when the background of these colors is brighter than their text. A color that the
     terminal did not give is the one of the theme: its shade for a text, and for the background of a text the color that the
-    theme has there. With `keep`, the colors of the picture are written in that file.
+    theme has there. With `keep`, the colors of the picture are written in that file. Unless they are `needed`, colors that
+    cannot be had do not stop pyclishot: a warning says so, and the theme is the dark one of `name`, as it is.
     """
     try:
         found = colors.asked() if source == "terminal" else colors.read(source)
     except colors.Refused as e:
-        fail(str(e))
+        if needed:
+            fail(str(e))
+        warn(f"pyclishot: {e}: the window has the colors of the theme {name}")
+        return THEMES[name][False]
     theme = THEMES[name][light(found.foreground, found.background)]
     missing = [str(number) for number, color in enumerate(found.palette) if color is None]
     if missing:
@@ -528,8 +547,16 @@ def draw(argv: Sequence[str] | None) -> None:
             parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
     if args.colors is not None and args.light:
         parser.error("--light and --colors do not go together: the window is light when the background of these colors is lighter than their text")
+    own = args.theme == TERMINAL  # the window is the terminal of the user: its colors, and the prompt of its shell
+    if own:
+        for option, given in (("--light", args.light), ("--git-branch", args.git_branch), ("--git-branch-custom", args.git_branch_custom is not None)):
+            if given:
+                why = "the window has the colors of your terminal" if option == "--light" else "the prompt is the one that your shell draws"
+                parser.error(f"--theme {TERMINAL} and {option} do not go together: {why}")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
+    if own and pty is None:  # told last: what is wrong in the command line is wrong on every system
+        parser.error(f"--theme {TERMINAL} starts your shell in a pseudo-terminal to read its prompt: this system has none")
     branch = args.git_branch_custom
     if branch is not None and args.git_branch:
         parser.error("--git-branch and --git-branch-custom do not go together: the prompt shows the branch that git tells, or the name that you give")
@@ -560,14 +587,31 @@ def draw(argv: Sequence[str] | None) -> None:
         except OSError as e:
             fail(f"{where}cannot read {path}: {e.strerror}")
     # the terminal is asked for its colors before a command writes on it
-    theme = THEMES[args.theme][args.light] if args.colors is None else colored(args.theme, args.colors, keep)
+    name = DEFAULT_THEME if own else args.theme
+    if own and args.colors is None:  # the colors of the terminal where it gives them: the prompt of the shell is drawn without them too
+        theme = colored(name, "terminal", None, needed=False)
+    else:
+        theme = THEMES[name][args.light] if args.colors is None else colored(name, args.colors, keep)
     cols, widest = (COLS, WIDEST) if args.cols is None else (args.cols, None)  # a width that is asked for is kept: no line widens the window
-    shown: list[list[tuple[str, str, datetime, str]]] = [[] for _ in groups]  # window by window, what each one draws
+    shell = None  # the prompt that the shell of the user draws, when the window is its terminal
+    if own:
+        try:
+            shell = prompted(cols, theme)  # asked once before a command runs: a shell that draws none stops pyclishot here
+        except prompt.Refused as e:
+            fail(str(e))
+    stale = False  # a command ran since the shell drew its prompt: the folder, the branch or the time that it shows may have changed
+    shown: list[list[tuple[str, str, datetime, str, Prompt | None]]] = [[] for _ in groups]  # window by window, what each one draws
     for number, ((command, _, _), output, window) in enumerate(zip(blocks, outputs, window_of, strict=True), 1):
+        if stale and number not in hidden:
+            try:
+                shell, stale = prompted(cols, theme), False
+            except prompt.Refused as e:  # what has run is not lost for that: the picture is drawn
+                warn(f"pyclishot: {e}: the prompt of {command!r} is the one that the shell drew before")
         # in the order of the command line, a hidden command like the others. git is not asked for its branch: no prompt is drawn for it
         played = timed(command, output, cols, args.git_branch and number not in hidden, branch or "")
+        stale = stale or (own and output is None)
         if number not in hidden:
-            shown[window].append(played)
+            shown[window].append((*played, shell))
 
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)
     # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
