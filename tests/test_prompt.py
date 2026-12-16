@@ -101,7 +101,8 @@ def test_a_shell_that_cannot_be_started_is_refused_with_the_reason(monkeypatch, 
 def test_a_prompt_whose_shell_never_stops_writing_is_taken_at_the_limit_and_told_as_not_whole(shell):
     shell.draws("fake$ ", "busy")
     start = time.monotonic()
-    found, whole = prompt.asked(120, limit=2.5)
+    # the shell writes 30 times in each second: a machine that stops it for a moment between two writes does not make it quiet
+    found, whole = prompt.asked(120, limit=2.5, quiet=1)
     assert not whole and written(found) == ["fake$"] and time.monotonic() - start >= 2.5
 
 
@@ -140,8 +141,17 @@ def test_a_shell_is_as_deep_as_the_one_in_which_pyclishot_was_typed(shell, monke
     shell.draws("{depth} fake$ ")
     monkeypatch.setenv("SHLVL", "3")
     assert written(prompt.asked(120)[0]) == ["2 fake$"]
-    monkeypatch.setenv("SHLVL", "many")  # what is no depth is left as it is
-    assert written(prompt.asked(120)[0]) == ["many fake$"]
+
+
+@pytest.mark.parametrize(("depth", "given"), [("3", "2"), ("1", "0"), ("0", "0"), ("many", "many"), ("", "")])
+def test_the_shell_is_given_a_depth_that_is_one_lower_and_what_is_no_depth_as_it_is(monkeypatch, depth, given):
+    # What the shell is given, and not what it shows: the sh of macOS, which starts the shell of the tests, writes a depth of its own
+    # over one that is no number.
+    started = []
+    monkeypatch.setattr(prompt, "settled", lambda cols: {"SHLVL": depth, "COLUMNS": str(cols)})
+    monkeypatch.setattr(prompt.os, "execvpe", lambda program, arguments, environment: started.append((program, environment)))
+    prompt.start("/bin/sh", 120)
+    assert started == [("/bin/sh", {"SHLVL": given, "COLUMNS": "120"})]
 
 
 def test_the_shell_draws_its_prompt_in_a_terminal_of_the_width_that_is_asked(shell):
@@ -181,7 +191,9 @@ def test_a_shell_that_ends_is_refused_though_a_program_that_it_left_writes_witho
     with pytest.raises(prompt.Refused) as refused:
         prompt.asked(120)
     assert time.monotonic() - start < 4  # its last words are read for half a second, and not for as long as they come
-    assert str(refused.value).startswith(f"{shell.path} ended before it drew a prompt (it wrote ") and str(refused.value).endswith("xxxx')")
+    assert str(refused.value).startswith(f"{shell.path} ended before it drew a prompt (it wrote ")
+    # macOS takes the terminal away from what a shell leaves when it ends: that program writes nothing there
+    assert str(refused.value).endswith("xxxx')") or sys.platform == "darwin"
 
 
 def test_a_shell_that_asks_its_terminal_without_end_and_reads_no_answer_is_refused_at_the_limit(shell):

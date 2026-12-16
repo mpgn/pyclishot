@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -85,7 +86,9 @@ class Shell:
         launcher = folder / "shell"
         launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).with_name("shell.py")}" "$@"\n', encoding="utf-8")
         launcher.chmod(0o755)
-        (folder / "git").symlink_to(sys.executable)  # a program that the system lists under the name of git
+        # A program that the system lists under the name of git. Not Python: the one of macOS becomes another program when it starts,
+        # and is listed under the name of that one.
+        (folder / "git").symlink_to(shutil.which("sleep"))
         for name, value in (("SHELL", launcher), ("FAKE_LOG", self.log), ("FAKE_GIT", folder / "git"), ("FAKE_SHELL", "")):
             monkeypatch.setenv(name, str(value))
         self.path = str(launcher)
