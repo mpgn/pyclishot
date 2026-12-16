@@ -6,6 +6,7 @@ from functools import cache
 from importlib.resources import files
 
 FONTS = ("DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf")  # regular, bold
+ICON_FONT = "SymbolsNerdFont-Regular.ttf"  # Symbols Nerd Font: the icons of the private use areas, which svg.py names it for
 NO_WIDTH = ("Mn", "Me", "Cf")  # accents, joiners, variation selectors: they go with the character before them
 
 
