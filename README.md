@@ -79,7 +79,20 @@ pyclishot -o git-kali.png --theme kali "git log --oneline --graph -8"
        width="49%" alt="The output of git log drawn by pyclishot in the window of the Kali Linux terminal, after its prompt on two lines">
 </p>
 
-These themes are looks, and nothing more: the command still runs in your own shell. `--theme terminal` is your own terminal instead: the default window, with the colors of the terminal that `pyclishot` runs in and the prompt that your shell draws before a command. More in the documentation: [a light window](https://www.pyclishot.wiki/the-window/light-window), [each theme with its picture](https://www.pyclishot.wiki/the-window/themes), [the colors of your own terminal](https://www.pyclishot.wiki/the-window/terminal-colors).
+These themes are looks, and nothing more: the command still runs in your own shell. More in the documentation: [a light window](https://www.pyclishot.wiki/the-window/light-window), [each theme with its picture](https://www.pyclishot.wiki/the-window/themes), [the colors of your own terminal](https://www.pyclishot.wiki/the-window/terminal-colors).
+
+`--theme terminal` is your own terminal instead: the default window, with the colors of the terminal that `pyclishot` runs in and the prompt that your shell draws before a command. Below, the same command in two terminals whose shell draws its prompt with starship: its default prompt, and one made of blocks.
+
+```bash
+pyclishot -o status.png --theme terminal "git status"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/terminal-starship.png"
+       width="49%" alt="The output of git status drawn by pyclishot after the prompt that the shell draws: the default prompt of starship, on two lines, with the folder, the git branch and the versions of the package and of Python">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/terminal-starship-blocks.png"
+       width="49%" alt="The same output after another prompt of starship: colored blocks joined by arrows, with the user, the folder, the git branch, the version of Python and the time">
+</p>
 
 ### Several windows in one picture
 
