@@ -38,6 +38,10 @@ pyclishot -o git-blur.png --theme bash --blur user@ubuntu --blur archidote "git 
 # env: the secrets that Betterleaks finds are hidden. It needs the extra: pip install "pyclishot[auto]"
 pyclishot -o env.png --blur-auto "cat .env" @env.ansi
 
+# nxc: the rules for NetExec find its secrets, without the extra. Then the target is hidden too. The lines have its shapes, and invented values
+pyclishot -o nxc.png --blur-auto "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
+pyclishot -o nxc-target.png --blur-auto --blur-target "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
+
 # git with a name in the place of the branch: git is not asked, so that the picture is the same on any branch
 pyclishot -o git-branch-custom.png --git-branch-custom main "git log --oneline --graph -8" @git.ansi
 

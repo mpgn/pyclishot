@@ -9,11 +9,12 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import __version__, colors, leaks, prompt
+from . import __version__, colors, leaks, prompt, tools
 from .blur import Blur
 from .render import png_size, svg_to_png
 from .run import handled, pty, run, show
@@ -31,7 +32,7 @@ UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does 
 TERMINAL = "terminal"  # the theme that is the terminal of the user: the default window, with the colors of that terminal and the prompt of its shell
 DEFAULT_THEME = "mac"
 
-USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [--blur TEXT]... [--blur-auto] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [--blur TEXT]... [--blur-auto] [--blur-target] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -189,8 +190,15 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
     p.add_argument(
         "--blur-auto",
         action="store_true",
-        help="hide the keys, the tokens and the passwords that Betterleaks finds in the commands and in what they print, as --blur does. It does not find all "
-        'of them, the password of an option such as -p for example: look at the picture before you post it (needs pip install "pyclishot[auto]"; not on Windows)',
+        help="hide the keys, the tokens and the passwords that Betterleaks finds in the commands and in what they print, as --blur does. A command of "
+        f"{', '.join(tool.name for tool in tools.KNOWN)} is read with rules of its own too: they find the password of its options, and the hashes. "
+        'Not every secret is found: look at the picture before you post it (needs pip install "pyclishot[auto]", but for the commands of these tools; '
+        "Betterleaks is not on Windows)",
+    )
+    p.add_argument(
+        "--blur-target",
+        action="store_true",
+        help="hide the IP addresses, and the domain that a command of a known tool names. The name of a machine stays: hide it with --blur",
     )
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
@@ -283,6 +291,12 @@ def say(line: str = "") -> None:
     """Write a line on the standard output. That nobody reads it is not an error."""
     if sys.stdout is not None:
         show((line + os.linesep).encode(sys.stdout.encoding or "utf-8", errors="replace"))
+
+
+def tell(option: str, kinds: Mapping[str, int], nothing: str) -> None:
+    """Say what an option hid that nobody named: how many texts of each kind, and none of them."""
+    found = ", ".join(f"{count} x {kind}" for kind, count in kinds.items() if count) or nothing
+    warn(f"pyclishot: {option} found {found}: look at the picture before you post it")
 
 
 def warn(line: str) -> None:
@@ -572,11 +586,14 @@ def draw(argv: Sequence[str] | None) -> None:
                 parser.error(f"--theme {TERMINAL} and {option} do not go together: {why}")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
+    betterleaks = args.blur_auto  # whether it looks for secrets too: a command of a tool that has rules here does without it
     if args.blur_auto:
         try:
             leaks.package()
         except leaks.Refused as e:
-            fail(str(e))
+            betterleaks = False
+            if not all(tools.known(command) for number, (command, _, _) in enumerate(blocks, 1) if number not in hidden):
+                fail(str(e))
     if own and pty is None:  # told last: what is wrong in the command line is wrong on every system
         parser.error(f"--theme {TERMINAL} starts your shell in a pseudo-terminal to read its prompt: this system has none")
     branch = args.git_branch_custom
@@ -636,18 +653,27 @@ def draw(argv: Sequence[str] | None) -> None:
             shown[window].append((*played, shell))
 
     found: list[str] = []  # the secrets that nobody named
-    if args.blur_auto:
-        blocks_shown = [block for group in shown for block in group]
-        try:
-            with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer below
-                found, rules = leaks.secrets(
-                    [*(text for command, raw, *_ in blocks_shown for text in (command, leaks.printed(raw, cols))), *args.title, args.social]
-                )
-        except leaks.Refused as e:  # no picture: it would show what it was asked to hide
-            fail(str(e))
-        told = ", ".join(f"{count} x {rule}" for rule, count in rules.items()) or "no secret"
-        warn(f"pyclishot: --blur-auto found {told}: look at the picture before you post it")
-    blur = Blur(args.blur, found)
+    rules = None
+    if args.blur_auto or args.blur_target:
+        printed = [(command, leaks.printed(raw, cols)) for group in shown for command, raw, *_ in group]
+        others = [*args.title, args.social]
+        rules = tools.Rules(printed, others, auto=args.blur_auto, target=args.blur_target)
+        found = rules.everywhere()
+    if rules and args.blur_auto:
+        kinds, read_by = rules.secrets, rules.names
+        if betterleaks:
+            try:
+                with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer below
+                    leaked, by_rule = leaks.secrets([*(text for block in printed for text in block), *others])
+            except leaks.Refused as e:  # no picture: it would show what it was asked to hide
+                fail(str(e))
+            found += leaked
+            kinds, read_by = by_rule | kinds, [*read_by, "betterleaks"]
+        told = Counter([*kinds.values(), *["account in a path"] * len(rules.accounts)])
+        tell(f"--blur-auto ({', '.join(read_by)})", told, "no secret")  # says which rules: a tool is not known when an alias or a script runs it
+    if rules and args.blur_target:
+        tell("--blur-target", Counter({"address": len(rules.addresses), "domain": len(rules.domains)}), "no address and no domain")
+    blur = Blur(args.blur, found, rules and rules.places)
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme, blur)
     # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
     title, *below = map(blur.title, args.title or [theme.style.title or " ".join(shown[0][0][0].split())])

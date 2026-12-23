@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,600 lines of Python, in a wheel under 2 MB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,900 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -42,7 +42,7 @@ uv tool install pyclishot
 
 There is nothing else to install. `pyclishot` does not use a browser, and its fonts ship with the package: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt.
 
-One option, `--blur-auto`, needs a second package, [Betterleaks](https://github.com/betterleaks/betterleaks) (about 10 MB, for Linux and macOS). To have it, install `"pyclishot[auto]"` in place of `pyclishot`.
+One option, `--blur-auto`, needs a second package for most commands, [Betterleaks](https://github.com/betterleaks/betterleaks) (about 10 MB, for Linux and macOS). To have it, install `"pyclishot[auto]"` in place of `pyclishot`.
 
 ## Use it
 
@@ -123,7 +123,26 @@ pyclishot -o env.png --blur-auto "cat .env"
 The secrets are found by the 500 rules of [Betterleaks](https://github.com/betterleaks/betterleaks), on your machine: nothing is sent anywhere. They know the tokens of many services, private keys, and what is written after a name such as `password`. **They do not find every secret.** A password after an option such as `-p`, or alone in a line, looks like any other word: give it to `--blur`, and look at the picture before you post it.
 
 ```bash
-pyclishot -o scan.png --blur-auto --blur 'Winter-2026' "nxc smb 10.0.0.4 -u admin -p 'Winter-2026'"
+pyclishot -o login.png --blur-auto --blur 'Winter-2026' "sshpass -p 'Winter-2026' ssh admin@10.0.0.4 uptime"
+```
+
+Some tools have rules of their own, that `--blur-auto` adds when it sees their name in the command. For [NetExec](https://github.com/Pennyw0rth/NetExec), they find the password after `-p`, the passwords and the hashes that `nxc` prints, and the name of your account in the paths where it saves its results:
+
+```bash
+pyclishot -o nxc.png --blur-auto "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/nxc/nxc.png"
+       width="100%" alt="The output of nxc with two modules, where the two passwords are blurred, in the command and in the output, and the name of the account in the path of a saved file">
+</p>
+
+`pyclishot` says which rules it used, `--blur-auto (nxc, betterleaks)` for example: the ones of a tool are not used when an alias or a script runs it. They need no other package, and work on Windows too.
+
+An IP address is no secret for `--blur-auto`. `--blur-target` hides the addresses, whatever the command, and the domain that a tool with rules of its own names:
+
+```bash
+pyclishot -o ping.png --blur-target "ping -c 3 10.0.0.4"
 ```
 
 ### Several windows in one picture
@@ -184,7 +203,8 @@ The files of all the pictures of this page are in [`examples/`](https://github.c
 | `--git-branch-custom NAME` | The same, with `NAME` as the branch: git is not asked. For an output that was saved on another branch, or for a folder that is not a git repository. Not with `--git-branch`. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
 | `--blur TEXT` | Hide `TEXT` wherever the picture writes it: in a prompt, in a command, in what a command prints and in the title bar. For the name of your machine, a cloud account or a password. It is drawn blurred, as wide as it is, or as dots in the title bar, and neither the PNG nor the SVG holds it: the letters under the blur are others. `TEXT` is found as you write it, with its capitals and its small letters, and also where the end of a line cuts it in two. When it is written nowhere, `pyclishot` says so. What a program cut short, `my-ser…` for example, is not found: look at the picture before you post it. Repeat the option to hide several texts. Write a text that starts with a dash as `--blur=-secret`. |
-| `--blur-auto` | Hide the keys, the tokens and the passwords that Betterleaks finds in the commands, in what they print and in the titles, as `--blur` does. A secret is hidden wherever the picture writes it whole. A user name or an e-mail address is no secret, and stays: hide it with `--blur`. `pyclishot` says how many secrets it found, and of which kind. It does not find all of them: a password after `-p` is not found, and neither is a second copy that a program cut short. Look at the picture before you post it. It needs `pip install "pyclishot[auto]"`, and does not work on Windows. |
+| `--blur-auto` | Hide the keys, the tokens and the passwords that Betterleaks finds in the commands, in what they print and in the titles, as `--blur` does. A command of NetExec is read with rules of its own too: they hide the password of `-p`, NT hashes, AES keys, Kerberos hashes, the passwords of a login line, of `Password: ...` or of a dump, and the name of your account in the paths of its files. A secret is hidden wherever the picture writes it whole. A user name or an e-mail address is no secret, and stays: hide it with `--blur`. `pyclishot` says which rules it used, how many secrets they found, and of which kind. They do not find all of them: a password in a sentence, one after the `-p` of another tool, or a second copy that a program cut short. Look at the picture before you post it. It needs `pip install "pyclishot[auto]"`, which does not work on Windows, but for a command of NetExec. |
+| `--blur-target` | Hide the IP addresses, in any command and in what it prints. For NetExec, hide the domain that it names too, also when it is written `CORP` or `DC=corp,DC=example`. The name of a machine stays: hide it with `--blur`. The secrets stay too: add `--blur-auto` to hide them. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |
 

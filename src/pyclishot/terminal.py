@@ -835,13 +835,16 @@ def windows(
             lines, cut = shell_rows(shell, command, highlights, width, theme.style)
         else:
             lines, cut = prompt_rows(command, highlights, width, theme.style, when or now, branch)
-        return blur.lines(lines, cols), cut
+        return blur.lines(lines, cols, command), cut
 
-    def output(raw: str) -> list[Line]:
-        """The lines of an output that are drawn. A text is hidden before lines are left out: the cut may be in the middle of it."""
-        return ends_only(blur.lines(output_lines(raw, cols, widest, palette, links), cols), head, tail)
+    def output(command: str, raw: str) -> list[Line]:
+        """The lines of what a command printed that are drawn. A text is hidden before lines are left out: the cut may be in the middle of it."""
+        lines = output_lines(raw, cols, widest, palette, links)
+        # one line above `cols` columns tells that the screen was `widest` columns wide: a line that ends before that is whole
+        wide = widest is not None and any(sum(columns(text) for text, _, _ in line) > cols for line in lines)
+        return ends_only(blur.lines(lines, widest if wide and widest else cols, command), head, tail)
 
-    drawn = [[((command, *about), *rows(room, command, *about), output(raw)) for command, raw, *about in blocks] for blocks in groups]
+    drawn = [[((command, *about), *rows(room, command, *about), output(command, raw)) for command, raw, *about in blocks] for blocks in groups]
     # the width of the windows without the commands that have no room: these are then cut at that width, not at the widest one
     whole = [line for group in drawn for _, prompt, cut, shown in group for line in ([] if cut else prompt) + shown]
     needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])

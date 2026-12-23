@@ -7,7 +7,6 @@ with pyclishot, for which it is large, and it does not exist on Windows: the ext
 
 import re
 import sys
-from collections import Counter
 from collections.abc import Iterable
 from types import ModuleType
 
@@ -38,12 +37,9 @@ def package() -> ModuleType:
 
 
 def printed(raw: str, cols: int) -> str:
-    """What a command printed, as the rules read it: each line is whole, however narrow the window is.
-
-    Several blanks are one: a tab is a run of blanks on a screen, and a rule allows a few of them between a name and its value.
-    """
+    """What a command printed, as the rules read it: each line is whole, however narrow the window is."""
     widest = max(cols, TAB_SIZE * max(map(len, raw.split("\n"))))  # a character takes no more columns than a tab
-    return "\n".join(re.sub(" +", " ", "".join(text for text, _, _ in line)) for line in output_lines(raw, widest, links=()))
+    return "\n".join("".join(text for text, _, _ in line) for line in output_lines(raw, widest, links=()))
 
 
 def parts(value: str) -> Iterable[str]:
@@ -55,20 +51,22 @@ def parts(value: str) -> Iterable[str]:
         yield bare
 
 
-def secrets(texts: Iterable[str]) -> tuple[list[str], Counter[str]]:
-    """What Betterleaks finds in the texts, each one read alone as a file is, and how many secrets each of its rules found.
+def secrets(texts: Iterable[str]) -> tuple[list[str], dict[str, str]]:
+    """What Betterleaks finds in the texts, each one read alone as a file is, and the rule that found each secret.
+
+    Several blanks are read as one: a tab is a run of blanks on a screen, and a rule allows a few of them between a name and its value.
 
     A rule that finds a password looks for a name beside it: a user, an e-mail address. It is no secret, and is not given.
     """
     sdk = package()
     found: dict[str, None] = {}
-    rules: dict[str, str] = {}  # the rule that found each secret: one that is written twice counts once
+    rules: dict[str, str] = {}  # a secret that is written twice is there once
     names: set[str] = set()
     try:
         # A comment in the text, betterleaks:allow, tells Betterleaks to leave the secret of a line: the picture would show it.
         with sdk.create_scanner(allow_signatures=[], max_decode_depth=DECODED, max_input_bytes=LARGEST) as scanner:
             for text in dict.fromkeys(texts):
-                data = text.encode(errors="ignore")  # half a character, as a command line may have, is not drawn, and is not looked for
+                data = re.sub(" +", " ", text).encode(errors="ignore")  # half a character, as a command line may have, is not drawn, and is not looked for
                 for finding in scanner.scan_string(data.decode()):
                     secret = finding.secret.rstrip(CUT)
                     rules.setdefault(secret, finding.rule_id)
@@ -86,4 +84,4 @@ def secrets(texts: Iterable[str]) -> tuple[list[str], Counter[str]]:
                         found[value] = None
     except sdk.BetterleaksError as e:
         raise Refused(f"--blur-auto: Betterleaks cannot look for secrets: {e}") from e
-    return list(found), Counter(rules.values())
+    return list(found), rules

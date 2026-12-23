@@ -1,4 +1,4 @@
-"""What --blur-auto hides: the secrets that Betterleaks finds, and nothing else. Every secret here is made up.
+"""What --blur-auto hides with Betterleaks, in the commands of any tool. Every secret here is made up.
 
 pyclishot runs in a process of its own here: the engine of Betterleaks keeps threads once it is loaded, and the tests of the other
 files start commands from the process that runs them, which is not safe beside threads.
@@ -49,7 +49,7 @@ def test_a_secret_is_hidden_wherever_the_picture_writes_it(tmp_path, window):
         f"logged in as me@example.com with {hidden}",
     ]
     assert PASSWORD not in svg.read_text(encoding="utf-8")
-    assert said.splitlines() == [f"pyclishot: --blur-auto found 1 x generic-password: {LOOK}"]
+    assert said.splitlines() == [f"pyclishot: --blur-auto (betterleaks) found 1 x generic-password: {LOOK}"]
 
 
 @betterleaks
@@ -144,7 +144,7 @@ def test_what_is_no_secret_stays_and_the_picture_is_the_one_of_no_option(tmp_pat
     output = "inet 192.168.1.20\ncommit 3ee6ccbd03cb003891f99f34f5232a477a1cc58d\nmail me@example.com\n"
     plain, _ = draw(tmp_path, output, "show", name="plain.svg")
     svg, said = draw(tmp_path, output, "--blur-auto", "show")
-    assert svg.read_bytes() == plain.read_bytes() and said.splitlines() == [f"pyclishot: --blur-auto found no secret: {LOOK}"]
+    assert svg.read_bytes() == plain.read_bytes() and said.splitlines() == [f"pyclishot: --blur-auto (betterleaks) found no secret: {LOOK}"]
 
 
 @betterleaks
@@ -161,6 +161,21 @@ def test_the_example_is_reproduced(tmp_path):
     with Image.open(tmp_path / "shot.png") as png, Image.open(ENV / "env.png") as expected:
         assert png.size == expected.size
         assert max(ImageStat.Stat(ImageChops.difference(png.convert("RGBA"), expected.convert("RGBA"))).mean) < 1
+
+
+@betterleaks
+def test_a_command_of_a_known_tool_is_read_with_its_rules_and_with_the_ones_of_betterleaks(tmp_path):
+    svg, said = draw(tmp_path, f"API_KEY={KEY}\n", "--blur-auto", "-t", "x", "nxc smb h -p Winter-26 -x 'type .env'")
+    assert rows(svg)[1:] == ["❯ nxc smb h -p ######### -x 'type .env'", f"API_KEY={'#' * len(KEY)}"]
+    assert said.splitlines() == [f"pyclishot: --blur-auto (nxc, betterleaks) found 1 x generic-api-key, 1 x password: {LOOK}"]
+
+
+@betterleaks
+def test_the_example_of_a_known_tool_is_the_same_with_betterleaks_and_without_it(tmp_path):
+    folder = ENV.parent / "nxc"  # test_nxc.py draws it without
+    command = "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus"
+    svg, _ = draw(tmp_path, (folder / "nxc.ansi").read_text(encoding="utf-8"), "--blur-auto", command)
+    assert svg.read_bytes() == (folder / "nxc.svg").read_bytes()
 
 
 def test_no_picture_is_drawn_when_the_secrets_cannot_be_looked_for(tmp_path, monkeypatch):
