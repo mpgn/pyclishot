@@ -156,6 +156,8 @@ The files of all the pictures of this page are in [`examples/`](https://github.c
 
 ## Development
 
+Contributions are welcome: [CONTRIBUTING.md](https://github.com/mpgn/pyclishot/blob/main/CONTRIBUTING.md) says how to report a bug and how to send a change. The project has a [code of conduct](https://github.com/mpgn/pyclishot/blob/main/CODE_OF_CONDUCT.md).
+
 ```bash
 git clone https://github.com/mpgn/pyclishot && cd pyclishot
 uv sync
