@@ -154,7 +154,7 @@ def in_new_terminal(controlling: bool) -> tuple[int, int]:
     return pid, terminal
 
 
-def lead(program: Callable[[], None] | None, cols: int, source: int | None, tell: int) -> bool:
+def lead(program: Callable[[], None] | None, cols: int, source: int | None, tell: int, alive: int) -> bool:
     """In the new process, which leads the session of the new terminal: start the program in one more process, tell how it ended, and stay.
 
     `program` becomes the program there, and comes back only if it could not. Without it, that process goes on from here
@@ -163,6 +163,9 @@ def lead(program: Callable[[], None] | None, cols: int, source: int | None, tell
     When the leader of a session ends, the system hangs up the programs of its terminal. Were the shell the leader,
     what it leaves behind would be ended before its last output is read: a job in the background, the `tee` of a
     script that writes a log.
+
+    `alive` is a pipe that comes to its end when pyclishot is gone. A pyclishot that is killed has no time to end the program, which
+    would go on with nobody to see it, a scan for example: it is ended from here.
     """
     # the signals meant for the command are not for this process: the ones of the keys, and what a script sends to its group
     before = signal.pthread_sigmask(signal.SIG_BLOCK, set(signal.valid_signals()) - {signal.SIGHUP})
@@ -186,11 +189,40 @@ def lead(program: Callable[[], None] | None, cols: int, source: int | None, tell
             os.dup2(nowhere.fileno(), fd)
     if source is not None:
         os.close(source)
-    _, status = os.waitpid(shell, 0)
+    status = waited_for(shell, alive)
+    if status is None:
+        hang_up(0, signal.SIGTERM)  # nohup makes a program deaf to the hang-up alone
+        os._exit(0)
     os.write(tell, struct.pack("i", status))
     os.close(tell)
+    os.read(alive, 1)  # pyclishot ends this process before the pipe comes to its end, but when it is killed
+    hang_up(0)
+    os._exit(0)
+
+
+def waited_for(shell: int, alive: int) -> int | None:
+    """In the leader of the session: the status of the shell once it has ended, or None if pyclishot is gone before."""
+    woken, wake = os.pipe()  # the end of a child process wakes up what reads this pipe
+    os.set_blocking(wake, False)
+    signal.set_wakeup_fd(wake, warn_on_full_buffer=False)
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGCHLD})  # it was blocked until now: a shell that has already ended is told too
     while True:
-        signal.pause()
+        ready = select.select([alive, woken], [], [])[0]
+        pid, status = os.waitpid(shell, os.WNOHANG)
+        if pid:
+            return status
+        if alive in ready:
+            return None
+        os.read(woken, 64)  # a shell that was only stopped
+
+
+def hang_up(group: int, *before: int) -> None:
+    """Tell the programs of a group that their terminal is gone, after the signals `before`. The group 0 is the one of this process."""
+    for number in (*before, signal.SIGHUP, signal.SIGCONT):
+        # Nobody is left to tell once the first signal has ended them all: macOS calls it a lack of permission.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(group, number)
 
 
 def sized(cols: int) -> None:
@@ -254,19 +286,23 @@ def in_terminal(program: Callable[[], None] | None, cols: int) -> tuple[bytes, i
                 opened.append(source)
             report, tell = (kept_apart(fd) for fd in os.pipe())  # the leader of the new session tells the status of the shell by it
             opened.append(tell)
+            alive, hold = (kept_apart(fd) for fd in os.pipe())  # the leader reads the end of it when this process, which alone holds it, is gone
+            opened.append(alive)
             try:
                 leader, terminal = in_new_terminal(keyboard)
                 if leader == 0:
                     goes_on = False
                     try:
                         os.close(report)
-                        goes_on = lead(program, cols, source, tell)
+                        os.close(hold)
+                        goes_on = lead(program, cols, source, tell, alive)
                     finally:
                         if not goes_on:
                             os._exit(127)
                     return None
             except BaseException:
                 os.close(report)
+                os.close(hold)
                 raise
         finally:
             for fd in opened:
@@ -274,18 +310,24 @@ def in_terminal(program: Callable[[], None] | None, cols: int) -> tuple[bytes, i
         try:
             terminal = kept_apart(terminal)
             output, status = record(report, terminal, keyboard, leader)
+        except SystemExit as e:
+            # A signal ends pyclishot: the program gets it too. It may have more to do then than at the hang-up below, and is given
+            # a moment for it, or it may be deaf to that hang-up: what nohup starts is.
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(leader, int(e.code or 0) - 128)
+            select.select([report], [], [], LAST_WORDS)
+            raise
         finally:
             os.close(report)
             # A command that still runs is told that its terminal is gone. Where the terminal controls the session, the
             # system does it: it ends the leader, then hangs up the programs in the terminal.
             os.close(terminal)
-            for hangup in () if keyboard else (signal.SIGHUP, signal.SIGCONT):
-                # Nobody is left to tell once the first signal has ended them all: macOS calls it a lack of permission.
-                with contextlib.suppress(ProcessLookupError, PermissionError):
-                    os.killpg(leader, hangup)
+            if not keyboard:
+                hang_up(leader)
             with contextlib.suppress(ProcessLookupError):
                 os.kill(leader, signal.SIGKILL)  # whatever was done about the signal of the system
             _, left = os.waitpid(leader, 0)
+            os.close(hold)  # after the end of the leader: it would take this for the end of pyclishot
     # a leader that ended without a word about the shell ended as the shell did: a script that signals its whole group
     return output, os.waitstatus_to_exitcode(left if status is None else status)
 
