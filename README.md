@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,900 lines of Python, in a wheel under 2 MB.
+- **Light.** Two dependencies: the [resvg](https://pypi.org/project/resvg-py/) renderer, and [Betterleaks](https://github.com/betterleaks/betterleaks), which finds the secrets for `--blur-auto` and is not installed on Windows. No browser, no image library and no font to install: about 3,900 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
