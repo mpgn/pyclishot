@@ -10,6 +10,7 @@ Read this before you change the code or open a pull request. It says how the pro
 | --- | --- |
 | `cli.py` | The command line: options, saved outputs (`@FILE`), files of commands (`-f FILE`), the windows of a picture (`-t`), the files that are written. |
 | `run.py` | Runs a command in a pseudo-terminal (a pipe on Windows) and records its output. |
+| `library.py` | `pyclishot.screen()`, the one function for other Python programs: the program that calls it goes on in a pseudo-terminal, in a new process, and the first process records it and draws it. |
 | `terminal.py` | Replays the recorded bytes on an emulated screen and gives the colored lines. |
 | `svg.py` | Draws the window as an SVG document. |
 | `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one, and a theme with the colors of a terminal. |
@@ -61,6 +62,10 @@ An option is done when all of this is in the same pull request:
 `--theme terminal` is the one exception to the last point: what it draws depends on the machine, on its shell and on its terminal, so it has no picture in `examples/`. Its tests draw the prompt of `tests/shell.py`, a shell that draws the same prompt on every machine, with the colors of a file. The two pictures of it in the README are in `assets/`: they were drawn once, with the prompt of starship, and no test draws them again.
 
 The example of `--blur-auto`, `examples/env`, is checked in `tests/test_leaks.py`, in a process of its own: the engine of Betterleaks keeps threads once it is loaded, and the other tests start commands from their process, which is not safe beside threads. For the same reason, `leaks.py` loads it after the last command has run. The tests of the tools run without it, with the fixture `no_betterleaks`, and check their own examples.
+
+## What other programs call
+
+`pyclishot.screen()` is the only function that is promised to other programs: its name, its parameters and what they do stay the same from one version to the next. The rest of the package may change. The program that calls it must run once: in the process that records, no line of that program may run after the call.
 
 ## Style
 

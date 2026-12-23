@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** Two dependencies: the [resvg](https://pypi.org/project/resvg-py/) renderer, and [Betterleaks](https://github.com/betterleaks/betterleaks), which finds the secrets for `--blur-auto` and is not installed on Windows. No browser, no image library and no font to install: about 3,900 lines of Python, in a wheel under 2 MB.
+- **Light.** Two dependencies: the [resvg](https://pypi.org/project/resvg-py/) renderer, and [Betterleaks](https://github.com/betterleaks/betterleaks), which finds the secrets for `--blur-auto` and is not installed on Windows. No browser, no image library and no font to install: about 4,100 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -163,6 +163,30 @@ pyclishot -o windows.png \
      width="100%" alt="Two windows drawn by pyclishot in one picture, one under the other: a pytest run that fails, titled before the fix, then the run that passes, titled after the fix">
 
 `@before.ansi` is a saved output: the command before it is drawn with what the file holds, and does not run. More in the documentation: [several windows in one picture](https://www.pyclishot.wiki/the-commands/several-windows), [draw an output you saved](https://www.pyclishot.wiki/the-commands/saved-output).
+
+### In your own Python program
+
+A Python program can make the picture of itself. Give it an option such as `--screen`, and call `pyclishot.screen()` when the user asks for it:
+
+```python
+import argparse
+import pyclishot
+
+parser = argparse.ArgumentParser()
+parser.add_argument("target")
+parser.add_argument("--screen", action="store_true", help="make a picture of the output")
+args = parser.parse_args()
+if args.screen:
+    pyclishot.screen()
+
+print("scan of", args.target)
+```
+
+`python toto.py 10.0.0.4 --screen` then works as usual, and writes `toto.png` and `toto.svg` when it ends. The picture shows `python toto.py 10.0.0.4`, without `--screen`, and all that is printed after the call, by the programs that yours starts too. **Your program runs once**: a scan is not done a second time for the picture. It is drawn also when the program fails or is stopped with Ctrl-C.
+
+- Call it right after the options are read, before your program opens a connection or starts a thread.
+- `pyclishot.screen("scan.png")` names the picture, which replaces the one before. `command="..."` gives the command to draw, when it was typed in a way that Python does not know: with an alias, a pipe or `uv run`. `option="--shot"` tells the name of your option, when it is not `--screen`.
+- It needs Linux or macOS. On Windows the program stops at the call and says why.
 
 ## Documentation
 

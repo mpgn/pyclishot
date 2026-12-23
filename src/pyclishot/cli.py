@@ -26,6 +26,7 @@ MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time 
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 COLS = 120  # the width of the terminal that a command sees, unless --cols fixes another one
 WIDEST = 210  # without --cols, a line longer than the terminal widens the window instead of going on at the next line: up to this many columns
+SCALE = 2  # PNG pixels per SVG unit
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does not hold: the same, and what ends a line or moves along it
@@ -129,7 +130,7 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
     )
     # --colors came after --cols: the short forms that meant --cols until then would be refused as ambiguous, and a script that has one would stop working
     p.add_argument("--col", "--co", "--c", dest="cols", type=positive(int, "integer", MAX_COLS), metavar="N", help=argparse.SUPPRESS)
-    p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
+    p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=SCALE, metavar="N", help=f"PNG pixels per SVG unit (default: {SCALE})")
     p.add_argument(
         "--theme",
         type=str.lower,  # Kali and PowerShell are names too
@@ -601,11 +602,10 @@ def draw(argv: Sequence[str] | None) -> None:
         parser.error("--git-branch and --git-branch-custom do not go together: the prompt shows the branch that git tells, or the name that you give")
     if branch is not None and (not branch.strip() or UNPRINTED.search(branch)):  # a prompt writes the name on its line, as it is
         parser.error(f"--git-branch-custom takes the name of a branch, with no control character: {branch!r}")
-    out = Path(args.out)
-    kind = out.suffix.lower()
-    if kind not in (".png", ".svg"):
-        parser.error(f"the output file must end in .png or .svg: {args.out}")
-    svg_path = out if kind == ".svg" else out.with_suffix(".svg")
+    try:
+        out, svg_path = files_of(args.out)
+    except ValueError as e:
+        parser.error(str(e))
 
     # what can fail is checked before a command runs
     keep = None if args.save_colors is None else Path(args.save_colors)
@@ -689,20 +689,34 @@ def draw(argv: Sequence[str] | None) -> None:
     )
     for number in sorted(blur.unseen):  # the text is not said again: it may be a password, and this may go to a log
         warn(f"pyclishot: --blur hides nothing: its text{f' number {number}' if len(args.blur) > 1 else ''} is written nowhere in the picture")
+    save(svg, width, height, out, args.scale)
+
+
+def files_of(name: str) -> tuple[Path, Path]:
+    """The files of the picture `name`: the one that is asked for, and the SVG, which is the same with a .svg name."""
+    out = Path(name)
+    if out.suffix.lower() not in (".png", ".svg"):
+        raise ValueError(f"the output file must end in .png or .svg: {name}")
+    return out, out if out.suffix.lower() == ".svg" else out.with_suffix(".svg")
+
+
+def save(svg: str, width: int, height: int, out: Path, scale: float) -> None:
+    """Write the files of a picture, the PNG with `scale` pixels for each one of the SVG, and say which."""
+    out, svg_path = files_of(str(out))
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:
         fail(f"cannot write {svg_path}: {e.strerror}")
-    if kind == ".svg":
+    if out == svg_path:
         say(str(svg_path))
         return
 
-    size = round(width * args.scale), round(height * args.scale)
+    size = round(width * scale), round(height * scale)
     if size[0] * size[1] > MAX_PIXELS:
         fail(f"the picture would be {size[0]}x{size[1]} pixels: lower --scale or shorten the output")
     try:
         with handled({"SIGINT": signal.SIG_DFL}):  # the renderer does not look at what Python was told: Ctrl-C ends pyclishot at once
-            png = svg_to_png(svg, args.scale)
+            png = svg_to_png(svg, scale)
     except ValueError as e:
         fail(f"cannot render {svg_path}: {e}")
     try:

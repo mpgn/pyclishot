@@ -9,7 +9,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from .terminal import ROWS
@@ -154,8 +154,11 @@ def in_new_terminal(controlling: bool) -> tuple[int, int]:
     return pid, terminal
 
 
-def lead(command: str, cols: int, source: int | None, tell: int) -> None:
-    """In the new process, which leads the session of the new terminal: start the shell, tell how it ended, and stay.
+def lead(program: Callable[[], None] | None, cols: int, source: int | None, tell: int) -> bool:
+    """In the new process, which leads the session of the new terminal: start the program in one more process, tell how it ended, and stay.
+
+    `program` becomes the program there, and comes back only if it could not. Without it, that process goes on from here
+    as the program that called pyclishot: this is the one case where True is returned.
 
     When the leader of a session ends, the system hangs up the programs of its terminal. Were the shell the leader,
     what it leaves behind would be ended before its last output is read: a job in the background, the `tee` of a
@@ -167,11 +170,16 @@ def lead(command: str, cols: int, source: int | None, tell: int) -> None:
         shell = os.fork()
     except OSError as e:
         os.write(2, f"pyclishot: cannot start a process: {e.strerror}\n".encode())
-        return
+        return False
     if shell == 0:
         signal.pthread_sigmask(signal.SIG_SETMASK, before)
-        start(command, cols, source)
-        return
+        if source is not None:
+            os.dup2(source, 0)
+        if program:
+            program()
+            return False
+        sized(cols)
+        return True
     signal.signal(signal.SIGHUP, signal.SIG_DFL)  # the end of the terminal ends this process, and the system then hangs up the others
     with open(os.devnull, "r+b") as nowhere:  # the terminal is held open by the programs that write in it only
         for fd in (0, 1, 2):
@@ -185,13 +193,18 @@ def lead(command: str, cols: int, source: int | None, tell: int) -> None:
         signal.pause()
 
 
-def settled(cols: int) -> dict[str, str]:
-    """In a new process whose terminal is new: set the terminal up, `cols` columns wide, and return the environment of what runs there."""
+def sized(cols: int) -> None:
+    """In a new process whose terminal is new: set the terminal up, `cols` columns wide."""
     with contextlib.suppress(OSError, termios.error):
         fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, min(cols, 0xFFFF), 0, 0))
         attributes = termios.tcgetattr(1)
         attributes[0] |= getattr(termios, "IUTF8", IUTF8)  # what is typed is UTF-8: Backspace takes a whole character away
         termios.tcsetattr(1, termios.TCSANOW, attributes)
+
+
+def settled(cols: int) -> dict[str, str]:
+    """In a new process whose terminal is new: set things up for a shell, and return its environment."""
+    sized(cols)
     for name in NOT_IGNORED:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), signal.SIG_DFL)
@@ -202,11 +215,9 @@ def settled(cols: int) -> dict[str, str]:
     return env
 
 
-def start(command: str, cols: int, source: int | None) -> None:
+def start(command: str, cols: int) -> None:
     """In the process that is to run the command in the new terminal: set things up for it, then become the shell."""
     env = settled(cols)
-    if source is not None:
-        os.dup2(source, 0)
     shell = user_shell()
     try:
         os.execvpe(shell, [shell, "-c", command], env)
@@ -215,6 +226,21 @@ def start(command: str, cols: int, source: int | None) -> None:
 
 
 def run_in_terminal(command: str, cols: int) -> tuple[bytes, int]:
+    played = in_terminal(lambda: start(command, cols), cols)
+    assert played is not None  # only a process that goes on has nothing to return
+    return played
+
+
+def split(cols: int) -> tuple[bytes, int] | None:
+    """Go on in two processes: in the new one, the program that called this goes on in a terminal of its own, and None is returned.
+
+    In the first process, return what the program printed and its exit status, once it has ended.
+    """
+    return in_terminal(None, cols)
+
+
+def in_terminal(program: Callable[[], None] | None, cols: int) -> tuple[bytes, int] | None:
+    """Run in a new terminal what lead() starts there, and return what it printed and its exit status, or None in the process that goes on."""
     keyboard = at_keyboard()
     opened = []  # what the new processes need, and this one does not
     with handled({"SIGCHLD": signal.SIG_DFL}):  # where the end of child processes is ignored, the system does not keep their status
@@ -231,11 +257,14 @@ def run_in_terminal(command: str, cols: int) -> tuple[bytes, int]:
             try:
                 leader, terminal = in_new_terminal(keyboard)
                 if leader == 0:
+                    goes_on = False
                     try:
                         os.close(report)
-                        lead(command, cols, source, tell)
+                        goes_on = lead(program, cols, source, tell)
                     finally:
-                        os._exit(127)
+                        if not goes_on:
+                            os._exit(127)
+                    return None
             except BaseException:
                 os.close(report)
                 raise
