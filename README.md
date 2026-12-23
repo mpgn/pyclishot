@@ -147,6 +147,8 @@ An IP address is no secret for `--blur-auto`. `--blur-target` hides the addresse
 pyclishot -o ping.png --blur-target "ping -c 3 10.0.0.4"
 ```
 
+**Only the picture is blurred.** Your terminal still shows the whole output of the command while it runs, with its secrets: keep this in mind when you share your screen or keep a log.
+
 ### Several windows in one picture
 
 To show a before and an after, or the same command on two machines, give `-t` several times. Each `-t` after the first one opens a new window under the one before, with that title and the commands that follow it:
