@@ -32,7 +32,7 @@ def package() -> ModuleType:
     try:
         import betterleaks_sdk
     except ImportError as e:
-        raise Refused("--blur-auto needs Betterleaks, which is not installed here: pip install betterleaks-sdk") from e
+        raise Refused("--blur-auto needs Betterleaks, which is not installed here: give each text to hide with --blur TEXT") from e
     return betterleaks_sdk
 
 

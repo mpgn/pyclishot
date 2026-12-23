@@ -193,12 +193,12 @@ def test_no_picture_is_drawn_when_the_secrets_cannot_be_looked_for(tmp_path, mon
     assert not list(tmp_path.iterdir())
 
 
-def test_without_betterleaks_the_option_says_how_to_install_it_before_a_command_runs(tmp_path, monkeypatch):
+def test_without_betterleaks_the_option_says_what_to_do_instead_before_a_command_runs(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "betterleaks_sdk", None)
     monkeypatch.setattr(leaks, "sys", SimpleNamespace(platform="linux"))
     with pytest.raises(SystemExit) as end:
         main(["-o", str(tmp_path / "shot.png"), "--blur-auto", f"echo ran > {tmp_path / 'ran'}"])
-    assert end.value.code == "pyclishot: error: --blur-auto needs Betterleaks, which is not installed here: pip install betterleaks-sdk"
+    assert end.value.code == "pyclishot: error: --blur-auto needs Betterleaks, which is not installed here: give each text to hide with --blur TEXT"
     assert not list(tmp_path.iterdir())
 
 
