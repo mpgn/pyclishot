@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from .base import HASH, HEXADECIMAL, HOME, IN_HOME, PASSWORD, TICKET, Place, Tool, Word, options, secret
+from .base import HASH, HEXADECIMAL, HOME, IN_HOME, IN_SENTENCE, PASSWORD, TICKET, Place, Tool, Word, options, secret
 
 OF_MODULE = re.compile(r"\w*(?:PASS|PASSWORD)=", re.IGNORECASE)  # what the option -o of a module takes: NEWPASS=...
 
@@ -38,6 +38,9 @@ RULES = tuple(
         # Password: ..., up to the end of the line: a password may hold blanks. The rules of a password, "password length: 7", are not one
         (PASSWORD, r"(?i)(?:(?<!read)passwords?|(?<!\w)(?:pass|passwd|pwd|passphrase))['\"]? *: *(\S[^\n]*?) *$"),
         (PASSWORD, r"(?i)passw(?:or)?d=(\S+)"),
+        # the description of a user: in the table of --users, after a date and a count, and in the lines of the modules get-desc-users and user-desc
+        (PASSWORD, LINE + r"(?!\[)\S[^\n]*?(?:\d{4}-\d\d-\d\d \d\d:\d\d:\d\d|<never>) +\d+ +" + IN_SENTENCE),
+        (PASSWORD, LINE + r"User: [^\n]*?(?i:description): " + IN_SENTENCE),
         (PASSWORD, r"Password of service [^\n:]+: (\S[^\n]*?) *$"),
         (PASSWORD, r"(?:with password|password of [^\n]+ to) ['\"]([^\n]+?)['\"](?=\s|$)"),
         (PASSWORD, r"cleartext password for: [^\n:]+:([^\n]+?)\. Adding"),

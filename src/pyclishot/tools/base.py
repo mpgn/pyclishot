@@ -20,6 +20,12 @@ CACHE = re.compile(r"\bKRB5\w+=['\"]?" + IN_HOME)  # the command that a tool adv
 WHOLE = re.compile(r"(?:[^\n]*\\\n)*[^\n]*")  # a command, with the lines where it goes on
 
 HEXADECIMAL = re.compile(r"(?<!\w)(?:0x)?([0-9a-fA-F]{32,})(?!\w)")  # LM, NT, AES, SHA1, the password of a machine
+# A password in a sentence, as in the description of an account: "temp password Winter-26". It is the first word after the name of a password
+# that has a digit or a sign in it, and that is no date and no time: a password made of letters alone looks like the other words, and stays.
+IN_SENTENCE = (
+    r"[^\n]*?(?<![^\W_])(?i:passwords?|passwd|pass|pwd|mdp|mot de passe)(?![^\W_])(?:[^\n]*?[\s:=(])"
+    r"(?!\d{1,4}(?:[-/:.]\d{1,4}){1,2}[,;.)]?(?!\S))((?=\S*[\d!@#$%&*+=?])\S{4,})"
+)
 IN_DIRECTORY = re.compile(r"\bDC=([\w-]+(?:,DC=[\w-]+)+)", re.IGNORECASE)  # a domain, as LDAP writes it
 ADDRESSES = (
     re.compile(r"(?<![A-Za-z\d.])\d{1,3}(?:\.\d{1,3}){3}(?![A-Za-z\d]|\.\d)"),  # DC01_192.0.2.10_2026-12-23 is the name of a file of nxc

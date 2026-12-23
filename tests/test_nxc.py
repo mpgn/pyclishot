@@ -270,3 +270,41 @@ def test_the_example_is_reproduced(tmp_path, name, options):
     assert (tmp_path / "shot.svg").read_bytes() == (folder / f"{name}.svg").read_bytes()
     with Image.open(tmp_path / "shot.png") as png, Image.open(folder / f"{name}.png") as expected:
         assert png.size == expected.size and max(ImageStat.Stat(ImageChops.difference(png.convert("RGBA"), expected.convert("RGBA"))).mean) < 1
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "temp password {Winter-26}",
+        "Password is {Winter!} for now",
+        "pwd {Winter26,} ask bob",
+        "initial pass = {Winter@home}",
+        "mot de passe {Hiver-26}",
+        "password for the kiosk is {48151623}",
+        "password changed 2026-12-01 10:11:12 to {Winter-26}",
+        # what is no secret
+        "Built-in account for administering the computer/domain",
+        "Password never expires",
+        "password changed on 2026-12-01 10:11:12",
+        "password changed on 01/12/2026.",
+        "password of 12 characters",
+        "Passwordless kiosk, room B-204",
+        "Backup of srv-2026",
+    ],
+)
+@pytest.mark.parametrize(
+    "line",
+    [
+        f"{START}{'bob':<30}{'2026-12-01 10:11:12':<20}{'0':<8}%s ",  # --users of smb
+        f"{START.replace('SMB ', 'LDAP')}{'bob':<30}{'<never>':<20}{'0':<9}%s",  # --users of ldap
+        f"{START.replace('SMB        ', 'GET-DESC...')}User: {'bob':<20} description: %s",
+        f"{START.replace('SMB         ', 'USER-DESC   ')}User: bob - Description: %s",
+    ],
+)
+def test_a_password_in_the_description_of_a_user_is_hidden_and_the_rest_of_it_stays(line, description):
+    assert shown(line % re.sub(r"[{}]", "", description)) == line % braced(description)
+
+
+def test_the_rules_of_the_passwords_of_a_domain_stay_readable():
+    for line in ("Password Complexity Flags: 000001", "Maximum password age: 41 days 23 hours 53 minutes", "Minimum password length: 8"):
+        assert shown(START + line) == START + line

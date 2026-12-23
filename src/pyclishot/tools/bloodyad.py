@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator
 from itertools import pairwise
 
-from .base import HASH, HEXADECIMAL, IN_HOME, PASSWORD, Place, Tool, Word, options, secret
+from .base import HASH, HEXADECIMAL, IN_HOME, IN_SENTENCE, PASSWORD, Place, Tool, Word, options, secret
 
 NEW = frozenset((("set", "password"), ("add", "computer"), ("add", "user")))  # what takes a name, then a new password with no option before it
 VALUED = ("--oldpass", "--ou", "--lifetime", "--host")  # the options that may be between them, and that take a word
@@ -34,6 +34,7 @@ BLOODYAD = Tool(
     (
         (HASH, HEXADECIMAL),
         (PASSWORD, re.compile(rf"^{SECRETS}(?:\.\w+)*: (\S[^\n]*?) *$", re.IGNORECASE | re.MULTILINE)),
+        (PASSWORD, re.compile(r"^(?:description|info|comment|adminDescription): " + IN_SENTENCE, re.MULTILINE)),  # what people write about an account
         (PASSWORD, re.compile(rf'"{SECRETS}": "((?:\\.|[^"\\\n])+)"', re.IGNORECASE)),  # with --json
         (PASSWORD, re.compile(r'"p\\?": ?\\?"([^\n]+)"\}')),  # LAPS: {"n":"Administrator","t":"1dc...","p":"the password"}
         (PASSWORD, re.compile(r"\w://[^\s:/@]*:(\S+)@")),  # the command that it advises, with an address like kerberos+password://user:password@host
