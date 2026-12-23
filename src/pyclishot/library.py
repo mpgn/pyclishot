@@ -4,12 +4,14 @@ The program runs once. It splits in two: the new process goes on with it in a te
 which the shell of the user waits for, only records what is printed there and draws it at the end.
 """
 
+import contextlib
 import os
 import re
 import shlex
+import signal
 import sys
 import traceback
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -37,7 +39,8 @@ def screen(
     """From this line to the end of the program, record what it prints, then draw it with its command in the picture `out`.
 
     The caller decides when: `if args.screen: pyclishot.screen()`. What was printed before is not in the picture. Call it before the
-    program opens a connection or starts a thread: a thread does not follow it in the process where it goes on.
+    program opens a connection or starts a thread: a thread does not follow it in the process where it goes on. For the same reason, a
+    program of asyncio calls it before `asyncio.run()`: inside, the program stops here and says so.
 
     `out` is a .png file, with an .svg next to it, or an .svg alone: by default the name of the program, in the current folder.
 
@@ -51,12 +54,13 @@ def screen(
     without the name of the picture where that option takes it. The system does not tell what was typed before Python started: an alias,
     a pipe or `uv run` are not in it.
 
-    The program ends with its own exit status, also when it fails or is interrupted: the picture is drawn all the same.
+    The program ends with its own exit status, also when it fails or is interrupted with Ctrl-C: the picture is drawn all the same. It is not
+    when the program is ended from outside, by `kill` or `timeout`. An output that is too long for a PNG is drawn in the .svg file alone.
     Where it cannot be made, on Windows, in a folder that cannot be written or with a theme that does not exist, the program stops here,
     before it does its work.
     """
     global recorded
-    if recorded:
+    if recorded or is_worker():
         return
     # not with the module: a program that is not asked for a picture does not wait for the renderer to load
     from . import cli, leaks, run
@@ -64,6 +68,8 @@ def screen(
 
     if run.pty is None:
         cli.fail(f"{option} records the program in a pseudo-terminal: this system has none. Draw it with: pyclishot -o FILE COMMAND")
+    if in_a_loop():
+        cli.fail("call pyclishot.screen() before asyncio.run(): a loop that already runs cannot go on in another process")
     try:
         path, svg_path = cli.files_of(os.fspath(out or f"{program_name()}.png"))
     except ValueError as e:
@@ -87,6 +93,7 @@ def screen(
     when = cli.now()  # some themes write in the prompt when the command was typed
     width = cli.COLS if cols is None else cols
     flush()  # what waits to be written would be written by both processes
+    give_back = set_aside()
 
     first, status = os.getpid(), 1
     given = sys.stdout, sys.stderr
@@ -115,6 +122,7 @@ def screen(
             flush()
             os._exit(status)
     recorded = True
+    give_back()
     sys.stdout, sys.stderr = given
     if hasattr(sys.stdout, "reconfigure"):  # it writes in a terminal now, whatever it was given: a line is shown before the ones of the programs it starts
         sys.stdout.reconfigure(line_buffering=True)
@@ -132,7 +140,10 @@ def draw(block: "tuple[str, str, datetime]", path: Path, theme: "Theme", cols: i
     width, widest = (cli.COLS, cli.WIDEST) if cols is None else (cols, None)  # a width that is asked for is kept: no line widens the window
     [lines] = windows([[block]], cols=width, widest=widest, theme=theme, blur=blur)
     title = blur.title(theme.style.title or " ".join(block[0].split()))
-    cli.save(*build_svg(lines, title, fit=True, theme=theme), path, cli.SCALE)
+    try:
+        cli.save(*build_svg(lines, title, fit=True, theme=theme), path, cli.SCALE)
+    except cli.TooLarge as e:  # the program did its work, and the picture can be seen: it is no error
+        cli.warn(f"pyclishot: {e}, too many for a PNG: only {cli.files_of(str(path))[1]} is written")
 
 
 def texts(blur: object) -> list[str]:
@@ -149,6 +160,49 @@ def texts(blur: object) -> list[str]:
     text = os.fsdecode(blur) if isinstance(blur, bytes) else str(blur)
     # the command is drawn as a shell takes it: a quote in a password is written there in another way
     return [form for form in dict.fromkeys((text, text.replace("'", "'\"'\"'"))) if form.strip()]
+
+
+def is_worker() -> bool:
+    """Whether this process was started by the module multiprocessing for a program, and not by a user.
+
+    Such a process may run the file of the program again, with the options that the user typed: it is not to make a picture of its own.
+    """
+    return any(re.match(r"from multiprocessing\.\w+ import ", word) for word in sys.orig_argv)
+
+
+def in_a_loop() -> bool:
+    """Whether a loop of asyncio is running where this is called."""
+    asyncio = sys.modules.get("asyncio")  # a program that has not imported it has no loop
+    if asyncio is None:
+        return False
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def set_aside() -> Callable[[], None]:
+    """Take from this process the signals and the timers of the program, and return what gives them back where it goes on.
+
+    The functions that a program gives for signals are lines of that program: one that runs in the process that records would work on what
+    the program had before it was recorded, and could write that over what it has done since. The system does not copy the timers.
+    """
+    timers = {timer: signal.setitimer(timer, 0) for timer in (signal.ITIMER_REAL, signal.ITIMER_VIRTUAL, signal.ITIMER_PROF)}
+    handlers = {number: handler for number in signal.valid_signals() if callable(handler := signal.getsignal(number))}
+    usual = {signal.SIGINT: signal.default_int_handler, **dict.fromkeys((signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGCHLD), signal.SIG_DFL)}
+
+    def give_back() -> None:
+        with contextlib.suppress(ValueError):  # not the main thread, which alone sets signals
+            for number, handler in handlers.items():
+                signal.signal(number, handler)
+        for timer, left in timers.items():
+            signal.setitimer(timer, *left)
+
+    with contextlib.suppress(ValueError):
+        for number in handlers:
+            signal.signal(number, usual.get(number, signal.SIG_IGN))  # one that is meant for the program is not to end the recording
+    return give_back
 
 
 def flush() -> None:
@@ -179,7 +233,8 @@ def typed(option: str, out: str | os.PathLike[str] | None = None) -> str:
     before, given = [os.path.basename(python), *words[: at + 1]], without(words[at + 1 :], option, out)
     if at >= 0 and os.access(script, os.X_OK) and os.path.isfile(script):
         folder, name = os.path.split(script)
-        if folder and folder in os.environ.get("PATH", "").split(os.pathsep):
+        # a folder may be written with a / at its end in PATH: the command is not to show it, and the name of the user in it
+        if folder and os.path.normpath(folder) in map(os.path.normpath, filter(None, os.environ.get("PATH", "").split(os.pathsep))):
             before = [name]
         elif folder:
             before = [script]

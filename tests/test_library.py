@@ -7,12 +7,13 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 from importlib.util import find_spec
 
 import pytest
 from PIL import Image
 from test_blur import rows
-from test_run import at_a_keyboard, ended, needs_terminal, read_until
+from test_run import SCAN, at_a_keyboard, ended, left_working, needs_terminal, read_until
 
 from pyclishot import library
 from pyclishot.cli import DEFAULT_THEME, main
@@ -144,7 +145,7 @@ def test_the_program_reads_the_input_that_it_was_given(tmp_path, toto):
 def test_a_long_output_is_whole_and_c_code_that_writes_much_does_not_block(tmp_path, toto):
     # PyDLL keeps the lock of Python while it writes: a thread of this process could not read what fills the terminal
     lines = "import ctypes\nctypes.PyDLL(None).write(1, b'y' * 40000, 40000)\nprint()\nfor i in range(300): print('line', i)"
-    done = play(tmp_path, [*toto(lines), "x", "--screen"])
+    done = play(tmp_path, [*toto(lines, "'toto.svg'"), "x", "--screen"])  # a PNG of that height takes long to draw
     assert done.returncode == 0 and rows(tmp_path / "toto.svg")[-300:] == [f"line {i}" for i in range(300)]
 
 
@@ -205,6 +206,8 @@ def test_the_command_is_the_one_that_was_typed_without_the_option(monkeypatch, t
     assert command("toto.py", "toto.py", "a", "--screen", "b c") == ("python3 toto.py a 'b c'", "toto")
     assert command("toto.py", "-W", "error", "toto.py", "--shot", option="--shot") == ("python3 -W error toto.py", "toto")
     assert command("./tool.py", "./tool.py", "a", "--screen") == ("./tool.py a", "tool")
+    assert command(f"{tmp_path}/bin/tool", f"{tmp_path}/bin/tool", "a", "--screen") == ("tool a", "tool")
+    monkeypatch.setenv("PATH", f"/usr/bin:{tmp_path}/bin/")  # the picture is not to show the home folder for a / that is written there
     assert command(f"{tmp_path}/bin/tool", f"{tmp_path}/bin/tool", "a", "--screen") == ("tool a", "tool")
     assert command("/x/scan/__main__.py", "-m", "scan", "--screen", "a") == ("python3 -m scan a", "scan")
     assert command("-c", "-c", "x()", "--screen") == (shlex.join(["python3", "-c", "x()"]), "screen")
@@ -306,3 +309,86 @@ def test_the_texts_to_hide_are_given_alone_or_in_lists_and_the_empty_ones_are_le
 
 def test_the_default_theme_is_the_one_of_the_command_line():
     assert inspect.signature(library.screen).parameters["theme"].default == DEFAULT_THEME
+
+
+@needs_terminal
+@pytest.mark.parametrize("before", ["", "trap '' HUP; "], ids=["", "nohup"])
+@pytest.mark.parametrize(("by", "status"), [("SIGTERM", 128 + 15), ("SIGKILL", -9)])
+def test_the_program_does_not_go_on_unseen_when_it_is_stopped_or_killed(tmp_path, toto, by, status, before):
+    assert left_working(tmp_path, [*toto(SCAN), "x", "--screen"], getattr(signal, by), before) == (status, False)
+
+
+# A program that saves what it has found when a signal comes. Where the function is given to the system: before the call, or after it
+SAVES = """\
+import os, pyclishot, pyclishot.cli, signal, sys, time
+found = []
+def save(*_):
+    with open("saved", "a") as file:
+        file.write(f"{len(found) > 0}\\n")
+    sys.exit(5)
+signal.signal(signal.SIGTERM, save); signal.signal(signal.SIGALRM, save)
+signal.setitimer(signal.ITIMER_REAL, SECONDS)
+pyclishot.screen()
+def tick():
+    found.append(1); print(".", file=open("ticks", "a"), flush=True); time.sleep(0.1)
+"""
+
+
+@needs_terminal
+def test_what_the_program_does_when_it_is_stopped_is_done_once_with_what_it_has(tmp_path):
+    (tmp_path / "toto.py").write_text(SAVES.replace("SECONDS", "0") + "while True: tick()\n", encoding="utf-8")
+    assert left_working(tmp_path, [sys.executable, "toto.py"], signal.SIGTERM) == (128 + signal.SIGTERM, False)
+    assert (tmp_path / "saved").read_text() == "True\n"
+
+
+@needs_terminal
+def test_a_timer_that_was_started_before_goes_on_in_the_program(tmp_path):
+    (tmp_path / "toto.py").write_text(SAVES.replace("SECONDS", "3") + "print('start')\nwhile True: tick()\n", encoding="utf-8")
+    assert play(tmp_path, [sys.executable, "toto.py"]).returncode == 5
+    assert (tmp_path / "saved").read_text() == "True\n" and rows(tmp_path / "toto.svg")[2:] == ["start"]
+
+
+@needs_terminal
+def test_ctrl_c_while_the_picture_is_drawn_runs_no_line_of_the_program(tmp_path):
+    lines = "import pyclishot, pyclishot.library, signal, time\nsignal.signal(signal.SIGINT, lambda *_: open('handled', 'w').close())\n"
+    lines += "def draw(*_):\n    open('drawing', 'w').close()\n    time.sleep(30)\npyclishot.library.draw = draw\npyclishot.screen()\n"
+    (tmp_path / "toto.py").write_text(lines, encoding="utf-8")
+    process = subprocess.Popen([sys.executable, "toto.py"], cwd=tmp_path, stdin=subprocess.DEVNULL)
+    deadline = time.monotonic() + 30
+    while not (tmp_path / "drawing").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    process.send_signal(signal.SIGINT)
+    assert (process.wait(timeout=20), (tmp_path / "handled").exists()) == (128 + signal.SIGINT, False)
+
+
+@needs_terminal
+def test_an_output_too_long_for_a_png_is_no_error_and_leaves_no_older_png(tmp_path):
+    (tmp_path / "toto.png").write_bytes(b"the picture of another run")
+    lines = "import pyclishot, pyclishot.cli\npyclishot.cli.MAX_PIXELS = 1000\npyclishot.screen()\nprint('hi')\n"
+    (tmp_path / "toto.py").write_text(lines, encoding="utf-8")
+    done = play(tmp_path, [sys.executable, "toto.py"])
+    assert done.returncode == 0, done.stderr
+    assert "too many for a PNG: only toto.svg is written" in done.stderr and "--scale" not in done.stderr
+    assert not (tmp_path / "toto.png").exists() and rows(tmp_path / "toto.svg")[2:] == ["hi"]
+
+
+@needs_terminal
+def test_inside_a_loop_of_asyncio_the_program_is_told_so_before_its_work(tmp_path):
+    lines = "import asyncio, pyclishot\nasync def main():\n    pyclishot.screen()\n    print('work')\nasyncio.run(main())\n"
+    (tmp_path / "toto.py").write_text(lines, encoding="utf-8")
+    done = play(tmp_path, [sys.executable, "toto.py"])
+    assert (done.returncode, done.stdout) == (1, "") and "pyclishot: error: call pyclishot.screen() before asyncio.run()" in done.stderr
+    (tmp_path / "toto.py").write_text(lines.replace("    pyclishot.screen()\n", "").replace("asyncio.run", "pyclishot.screen()\nasyncio.run"), encoding="utf-8")
+    assert play(tmp_path, [sys.executable, "toto.py"]).returncode == 0
+    assert rows(tmp_path / "toto.svg")[2:] == ["work"]
+
+
+@needs_terminal
+@pytest.mark.parametrize("method", ["spawn", "forkserver"])
+def test_the_workers_of_a_program_make_no_picture_of_their_own(tmp_path, toto, method):
+    # each one runs this file again, with the options that were typed
+    lines = "from concurrent.futures import ProcessPoolExecutor\nfrom multiprocessing import get_context\nif __name__ == '__main__':\n"
+    lines += f"    with ProcessPoolExecutor(2, get_context('{method}')) as pool: print(list(pool.map(abs, [-1, -2])))"
+    done = play(tmp_path, [*toto(lines), "x", "--screen"])
+    assert (done.returncode, done.stdout.count("toto.png")) == (0, 1), done.stderr
+    assert rows(tmp_path / "toto.svg")[2:] == ["[1, 2]"]

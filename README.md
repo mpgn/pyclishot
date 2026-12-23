@@ -182,9 +182,9 @@ if args.screen:
 print("scan of", args.target)
 ```
 
-`python toto.py 10.0.0.4 --screen` then works as usual, and writes `toto.png` and `toto.svg` when it ends. The picture shows `python toto.py 10.0.0.4`, without `--screen`, and all that is printed after the call, by the programs that yours starts too. **Your program runs once**: a scan is not done a second time for the picture. It is drawn also when the program fails or is stopped with Ctrl-C.
+`python toto.py 10.0.0.4 --screen` then works as usual, and writes `toto.png` and `toto.svg` when it ends. The picture shows `python toto.py 10.0.0.4`, without `--screen`, and all that is printed after the call, by the programs that yours starts too. **Your program runs once**: a scan is not done a second time for the picture. It is drawn also when the program fails or is stopped with Ctrl-C, but not when it is ended from outside, by `kill` or `timeout`: `timeout -s INT 60 ...` stops it as Ctrl-C does.
 
-- Call it right after the options are read, before your program opens a connection or starts a thread.
+- Call it right after the options are read, before your program opens a connection or starts a thread. A program of `asyncio` calls it before `asyncio.run()`.
 - The arguments have the names of the options of the command line, and none is needed:
 
 ```python
@@ -203,6 +203,13 @@ pyclishot.screen(
 - `--screen scan.png` works too, with `add_argument("--screen", nargs="?", const="toto.png")` and `pyclishot.screen(args.screen)`: the command is drawn without the option and without that name.
 - `command="..."` gives the command to draw, when it was typed in a way that Python does not know: with an alias, a pipe or `uv run`. `option="--shot"` tells the name of your option, when it is not `--screen`.
 - It needs Linux or macOS. On Windows the program stops at the call and says why.
+
+While your program is recorded, a few things are not as usual:
+
+- It writes in a terminal of pyclishot. In a pipe or a file, `python toto.py 10.0.0.4 --screen | tee log` for example, its errors come with its output, and each line ends as in a terminal.
+- In such a pipe the picture may have no colors, when the program chose to write none before the call. `FORCE_COLOR=1 python toto.py ...` gives them back with most tools.
+- Ctrl-Z does not suspend it, and a program that it leaves in the background is ended with it, unless it is started with `start_new_session=True`.
+- An output that is too long for a PNG, about a thousand lines, is written in the SVG alone.
 
 ## Documentation
 

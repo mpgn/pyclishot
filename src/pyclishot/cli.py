@@ -665,7 +665,10 @@ def draw(argv: Sequence[str] | None) -> None:
     )
     for number in sorted(blur.unseen):  # the text is not said again: it may be a password, and this may go to a log
         warn(f"pyclishot: --blur hides nothing: its text{f' number {number}' if len(args.blur) > 1 else ''} is written nowhere in the picture")
-    save(svg, width, height, out, args.scale)
+    try:
+        save(svg, width, height, out, args.scale)
+    except TooLarge as e:
+        fail(f"{e}: lower --scale or shorten the output")
 
 
 def has_betterleaks(commands: Iterable[str]) -> bool:
@@ -718,8 +721,15 @@ def files_of(name: str) -> tuple[Path, Path]:
     return out, out if out.suffix.lower() == ".svg" else out.with_suffix(".svg")
 
 
+class TooLarge(Exception):
+    """A picture that has too many pixels for a PNG: its SVG alone is written."""
+
+
 def save(svg: str, width: int, height: int, out: Path, scale: float) -> None:
-    """Write the files of a picture, the PNG with `scale` pixels for each one of the SVG, and say which."""
+    """Write the files of a picture, the PNG with `scale` pixels for each one of the SVG, and say which.
+
+    Raises TooLarge, once the SVG is written, when the PNG would be too large.
+    """
     out, svg_path = files_of(str(out))
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
@@ -731,7 +741,9 @@ def save(svg: str, width: int, height: int, out: Path, scale: float) -> None:
 
     size = round(width * scale), round(height * scale)
     if size[0] * size[1] > MAX_PIXELS:
-        fail(f"the picture would be {size[0]}x{size[1]} pixels: lower --scale or shorten the output")
+        with contextlib.suppress(OSError):
+            out.unlink()  # the PNG of another run, beside the new SVG, would be taken for the picture of this one
+        raise TooLarge(f"the picture would be {size[0]}x{size[1]} pixels")
     try:
         with handled({"SIGINT": signal.SIG_DFL}):  # the renderer does not look at what Python was told: Ctrl-C ends pyclishot at once
             png = svg_to_png(svg, scale)
