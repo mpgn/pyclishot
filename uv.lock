@@ -3,6 +3,18 @@ revision = 3
 requires-python = ">=3.11"
 
 [[package]]
+name = "betterleaks-sdk"
+version = "2.0.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/61/5d67ee8c1b4cd62bef67b5b088205c7e5d12e0f2b2fca149072bede58e9b/betterleaks_sdk-2.0.3.tar.gz", hash = "sha256:d4d4f5a734a1ce9696013efb1b004e105a8c355f28f0422eda3b55c617e78ae4", size = 2057688, upload-time = "2026-12-16T18:52:52.87Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/23/143a56da2c4a7067d609b0a68948cc90883eb10ae0466ff2e2e731d8de5d/betterleaks_sdk-2.0.3-py3-none-macosx_12_0_arm64.whl", hash = "sha256:4443629336212229149d756468a97d1f799a08704fdfc86c65d5eefb3b8ba608", size = 9514909, upload-time = "2026-12-16T18:52:42.818Z" },
+    { url = "https://files.pythonhosted.org/packages/52/0a/cfb812523c6223e67a8c977cb18322dbe94bd54811bd21976174fb7ac13b/betterleaks_sdk-2.0.3-py3-none-macosx_12_0_x86_64.whl", hash = "sha256:2980f61fc1348ab236a8d368e3fb56787fccebe2f7db7421bd483b1b285535fa", size = 10331678, upload-time = "2026-12-16T18:52:45.585Z" },
+    { url = "https://files.pythonhosted.org/packages/35/11/80a053509252f652ab8ce1fec146cdf5e5b95689329a72184fb2b276c02d/betterleaks_sdk-2.0.3-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:b407732b413644a7dd313170c4c911c9ee7e47da2b549e649b5c1a81e6b198eb", size = 9710971, upload-time = "2026-12-16T18:52:48.248Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/d2/cd63cd277ef19dcae28af1d9c3002d7d12f171aadcfc390aa261eaf6c1f1/betterleaks_sdk-2.0.3-py3-none-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:86ae9e22ff3e65f1274ae47da9cf2aeb6eabf00209c84b81c68bfc0e23963a0e", size = 10708649, upload-time = "2026-12-16T18:52:50.775Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -136,18 +148,29 @@ dependencies = [
     { name = "resvg-py" },
 ]
 
+[package.optional-dependencies]
+auto = [
+    { name = "betterleaks-sdk", marker = "sys_platform != 'win32'" },
+]
+
 [package.dev-dependencies]
 dev = [
+    { name = "betterleaks-sdk", marker = "sys_platform != 'win32'" },
     { name = "pillow" },
     { name = "pytest" },
     { name = "ruff" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "resvg-py", specifier = ">=0.5,<0.6" }]
+requires-dist = [
+    { name = "betterleaks-sdk", marker = "sys_platform != 'win32' and extra == 'auto'", specifier = ">=2.0.3,<3" },
+    { name = "resvg-py", specifier = ">=0.5,<0.6" },
+]
+provides-extras = ["auto"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "betterleaks-sdk", marker = "sys_platform != 'win32'", specifier = ">=2.0.3,<3" },
     { name = "pillow", specifier = ">=10" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "ruff", specifier = ">=0.8" },

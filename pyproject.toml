@@ -28,6 +28,10 @@ classifiers = [
 ]
 dependencies = ["resvg-py>=0.5,<0.6"]  # each 0.x release of the renderer may move pixels: raise the limit once the examples are drawn again
 
+[project.optional-dependencies]
+# for --blur-auto. It is about 10 MB, five times pyclishot, and has no wheel for Windows, where this extra installs nothing
+auto = ["betterleaks-sdk>=2.0.3,<3; sys_platform != 'win32'"]
+
 [project.urls]
 Homepage = "https://github.com/mpgn/pyclishot"
 Repository = "https://github.com/mpgn/pyclishot"
@@ -49,6 +53,7 @@ packages = ["src/pyclishot"]
 
 [dependency-groups]
 dev = [
+    "betterleaks-sdk>=2.0.3,<3; sys_platform != 'win32'",
     "pillow>=10",
     "pytest>=8.0",
     "ruff>=0.8",

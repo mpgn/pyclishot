@@ -32,7 +32,13 @@ KALI_SIGN = "㉿"
 # would not close its block. They are shapes too.
 JOINTS = "\ue0b0\ue0b1\ue0b2\ue0b3\ue0b4\ue0b6"
 BRANCH_SIGN = "\ue0a0"
-SIGN = re.compile(f"[{KALI_SIGN}{JOINTS}{BRANCH_SIGN}]")
+# What a line has in each column of a text that is hidden: a control character, which no output brings to a line. The hidden text is
+# drawn as one more shape: other letters than its own, blurred, so that nobody can sharpen it back.
+HIDDEN = "\x1a"
+SCRAMBLE = "kx7m2q9h4w8b3n6d"  # these letters, the same ones in the same columns whatever is hidden there
+BLUR = 3  # how far they are smeared, in units of the picture
+BLUR_REACH = 3 * BLUR  # beyond that distance from the text, the blur adds nothing that can be seen
+SIGN = re.compile(f"[{KALI_SIGN}{JOINTS}{BRANCH_SIGN}]|{HIDDEN}+")
 # The joints that are filled, and where the block that each one goes on with is: in the column before it, or in the one after
 BLOCK_OF = {"\ue0b0": -1, "\ue0b4": -1, "\ue0b2": 1, "\ue0b6": 1}
 LAP = 0.5  # of a joint over the block that it ends: the edge of a shape is blended with what is under it, which is then that same color
@@ -45,6 +51,7 @@ ICONS = "Symbols Nerd Font"
 # of the plane: one of them makes the whole document unreadable. After a next line (0x85) or a paragraph separator
 # (0x2029), the renderer drops the rest of the line.
 UNDRAWABLE = dict.fromkeys([*range(0x09), 0x0B, 0x0C, *range(0x0E, 0x20), *range(0x7F, 0xA0), 0x2028, 0x2029, *range(0xD800, 0xE000), 0xFFFE, 0xFFFF])
+UNDRAWABLE_IN_LINES = {code: None for code in UNDRAWABLE if code != ord(HIDDEN)}
 
 
 def placed(line: Line, x: float, advance: float, theme: Theme, always: bool = False) -> str | None:
@@ -67,7 +74,10 @@ def placed(line: Line, x: float, advance: float, theme: Theme, always: bool = Fa
 
 
 def without_signs(line: Line) -> tuple[Line, list[tuple[str, int, str | None, bool]]]:
-    """The line with blanks where it has a sign that is drawn as a shape, and each of these signs: which one, its column, its color, whether it is bold."""
+    """The line with blanks where it has a sign that is drawn as a shape, and each of these signs: which one, its column, its color, whether it is bold.
+
+    A hidden text is one sign: as many HIDDEN as it has columns.
+    """
     signs: list[tuple[str, int, str | None, bool]] = []
     if not any(SIGN.search(text) for text, _, _ in line):
         return line, signs
@@ -153,6 +163,20 @@ def joint(sign: str, x: float, y: float, color: str, bold: bool) -> str:
     return f'<path d="M{flat},{top}H{edge}A{round(CHAR_WIDTH, 2)},{half} 0 0 {int(to_the_right)} {edge},{top + LINE_HEIGHT}H{flat}z" fill="{color}"/>'
 
 
+def smear(size: int, column: int, x: float, y: float, color: str) -> str:
+    """A blurred text over `size` columns, the first one being `column`, which starts at `x` in a line whose text is written on `y`."""
+    text = "".join(SCRAMBLE[at % len(SCRAMBLE)] for at in range(column, column + size))
+    left = round(x, 2)
+    # The blur is computed on a box around the text, no further than it reaches. The box that a filter has by default grows with the
+    # text: around a long one it is far too high, and drawing it takes seconds.
+    box = f'x="{round(left - BLUR_REACH, 2)}" y="{y - RISE - BLUR_REACH}" width="{round(size * CHAR_WIDTH + 2 * BLUR_REACH, 2)}" height="{LINE_HEIGHT + 2 * BLUR_REACH}"'
+    name = f"blur-{left}-{y}"
+    return (
+        f'<filter id="{name}" filterUnits="userSpaceOnUse" {box}><feGaussianBlur stdDeviation="{BLUR}"/></filter>'
+        f'<text x="{left}" y="{y}" font-size="{FONT_SIZE}" fill="{color}" filter="url(#{name})">{text}</text>'
+    )
+
+
 def window_buttons(theme: Theme, right: float, middle: float) -> list[str]:
     """Minimize, maximize and close at the right end of a title bar, which is at `right` and whose height has its middle at `middle`.
 
@@ -223,11 +247,16 @@ def build_svg(
     `below` makes a picture of several windows: it gives the lines and the title of each window that is drawn under the
     first one, in that order. The windows are on one canvas, WINDOW_GAP apart, and all as wide as the widest of them.
     The handle is written on the first one only. Without `background`, the picture is transparent between two windows.
+
+    Where a line has HIDDEN, a blurred text is drawn.
     """
     outer = OUTER if background else NO_MARGIN
     windows = [
         # the title and the handle are written on the bar
-        ([[(text.translate(UNDRAWABLE), color, bold) for text, color, bold in line] for line in shown], name.translate(UNDRAWABLE) if title_bar else "")
+        (
+            [[(text.translate(UNDRAWABLE_IN_LINES), color, bold) for text, color, bold in line] for line in shown],
+            name.translate(UNDRAWABLE) if title_bar else "",
+        )
         for shown, name in ((lines, title), *below)
     ]
     handles = [social.translate(UNDRAWABLE).strip() if title_bar else "", *[""] * len(below)]
@@ -318,7 +347,9 @@ def framed(lines: list[Line], title: str | None, social: str, plain: bool, theme
             svg.append(f'<text x="{x0}" y="{row}" font-size="{FONT_SIZE}" xml:space="preserve">{spans}</text>')
             for sign, column, color, bold in signs:
                 at = x0 + column * CHAR_WIDTH
-                if sign == KALI_SIGN:
+                if sign[0] == HIDDEN:
+                    svg.append(smear(len(sign), column, at, row, theme.shade(color)))
+                elif sign == KALI_SIGN:
                     svg.append(kali_sign(at, row, theme.shade(color), bold))
                 else:
                     # a joint has the color of the block that it ends, as it is: a text of that color would be made easier to read on the next block

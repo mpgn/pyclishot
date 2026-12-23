@@ -15,6 +15,8 @@ Read this before you change the code or open a pull request. It says how the pro
 | `theme.py` | Colors and geometry: the themes of `--theme`, each with a dark window and a light one, and a theme with the colors of a terminal. |
 | `colors.py` | The colors of a terminal for `--colors`: asks the terminal for them, reads and writes the file that keeps them. |
 | `prompt.py` | The prompt of the user's shell for `--theme terminal`: starts the shell in a pseudo-terminal of its own, and reads the prompt that it draws there. |
+| `blur.py` | The texts that `--blur` and `--blur-auto` hide: finds them in the lines and in the titles, and takes them out. |
+| `leaks.py` | The secrets for `--blur-auto`: asks Betterleaks for them, an optional package, and says what to hide. |
 | `glyphs.py` | How many columns a character takes, and whether DejaVu Sans Mono, the bundled font of the text, draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled fonts: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt. |
 
@@ -57,6 +59,8 @@ An option is done when all of this is in the same pull request:
 
 `--theme terminal` is the one exception to the last point: what it draws depends on the machine, on its shell and on its terminal, so it has no picture in `examples/`. Its tests draw the prompt of `tests/shell.py`, a shell that draws the same prompt on every machine, with the colors of a file. The two pictures of it in the README are in `assets/`: they were drawn once, with the prompt of starship, and no test draws them again.
 
+The example of `--blur-auto`, `examples/env`, is checked in `tests/test_leaks.py`, in a process of its own: the engine of Betterleaks keeps threads once it is loaded, and the other tests start commands from their process, which is not safe beside threads. For the same reason, `leaks.py` loads it after the last command has run.
+
 ## Style
 
 - Comments and docstrings are in plain English and say why, not what the next line does.
@@ -66,6 +70,7 @@ An option is done when all of this is in the same pull request:
 
 ## Limits
 
-- `pyclishot` has one runtime dependency, `resvg-py`. Do not add another without the agreement of the maintainer: open an issue first.
+- `pyclishot` has one runtime dependency, `resvg-py`, and an optional one, `betterleaks-sdk`, which the extra `auto` installs for `--blur-auto`. Do not add another without the agreement of the maintainer: open an issue first.
+- `--blur-auto` hides what the rules of Betterleaks find, and has no rule of its own: a rule that is missing is for Betterleaks.
 - Do not change the version, the tags or the workflows in a pull request. The maintainer makes the releases.
 - In the description of a pull request, say what the diff contains and which checks you ran. Do not announce a change that is not in the diff.

@@ -6,6 +6,7 @@ from datetime import datetime
 from itertools import pairwise
 from typing import NamedTuple
 
+from .blur import Blur
 from .glyphs import columns, width
 from .svg import Line
 from .theme import (
@@ -803,6 +804,7 @@ def windows(
     tail: int | None = None,
     widest: int | None = None,
     theme: Theme = DARK,
+    blur: Blur | None = None,
 ) -> list[list[Line]]:
     """The lines of each window of a picture: `groups` gives the blocks of each one, and the rest is what `window` takes.
 
@@ -814,7 +816,10 @@ def windows(
 
     A block may bring the prompt that a shell drew for it. When one of these prompts has a part at the right of its screen, the
     windows are `cols` columns wide and `widest` is not obeyed: wider, that part would be in the middle of a line.
+
+    The texts of `blur` are hidden in the prompts, the commands and the outputs: the lines are cut where they are without it.
     """
+    blur = blur or Blur()
     groups = [[(*block, *(None, "", None)[len(block) - 2 :]) for block in blocks] for blocks in groups]  # with what a block does not tell
     if any(shell and reaches_the_edge(shell, cols) for blocks in groups for *_, shell in blocks):
         widest = None
@@ -827,26 +832,26 @@ def windows(
     def rows(width: int, command: str, when: datetime | None, branch: str, shell: Prompt | None) -> tuple[list[Line], bool]:
         """The lines of the prompt of a block with its command, on a screen that wide, and whether the command had no room on its line."""
         if shell:
-            return shell_rows(shell, command, highlights, width, theme.style)
-        return prompt_rows(command, highlights, width, theme.style, when or now, branch)
+            lines, cut = shell_rows(shell, command, highlights, width, theme.style)
+        else:
+            lines, cut = prompt_rows(command, highlights, width, theme.style, when or now, branch)
+        return blur.lines(lines, cols), cut
 
-    drawn = [
-        [
-            ((command, *about), *rows(room, command, *about), ends_only(output_lines(raw, cols, widest, palette, links), head, tail))
-            for command, raw, *about in blocks
-        ]
-        for blocks in groups
-    ]
+    def output(raw: str) -> list[Line]:
+        """The lines of an output that are drawn. A text is hidden before lines are left out: the cut may be in the middle of it."""
+        return ends_only(blur.lines(output_lines(raw, cols, widest, palette, links), cols), head, tail)
+
+    drawn = [[((command, *about), *rows(room, command, *about), output(raw)) for command, raw, *about in blocks] for blocks in groups]
     # the width of the windows without the commands that have no room: these are then cut at that width, not at the widest one
-    whole = [line for group in drawn for _, prompt, cut, output in group for line in ([] if cut else prompt) + output]
+    whole = [line for group in drawn for _, prompt, cut, shown in group for line in ([] if cut else prompt) + shown]
     needed = max([cols, *(sum(columns(text) for text, _, _ in line) for line in whole)])
     pictured: list[list[Line]] = []
     for group in drawn:
         lines: list[Line] = []
-        for (command, *about), prompt, cut, output in group:
+        for (command, *about), prompt, cut, shown in group:
             if lines:
                 lines.append([])
             lines += rows(needed, command, *about)[0] if cut and needed < room else prompt
-            lines += output
+            lines += shown
         pictured.append(lines)
     return pictured

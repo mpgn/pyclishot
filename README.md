@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,300 lines of Python, in a wheel under 2 MB.
+- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,600 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -41,6 +41,8 @@ uv tool install pyclishot
 ```
 
 There is nothing else to install. `pyclishot` does not use a browser, and its fonts ship with the package: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt.
+
+One option, `--blur-auto`, needs a second package, [Betterleaks](https://github.com/betterleaks/betterleaks) (about 10 MB, for Linux and macOS). To have it, install `"pyclishot[auto]"` in place of `pyclishot`.
 
 ## Use it
 
@@ -93,6 +95,36 @@ pyclishot -o status.png --theme terminal "git status"
   <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/assets/terminal-starship-blocks.png"
        width="49%" alt="The same output after another prompt of starship: colored blocks joined by arrows, with the user, the folder, the git branch, the version of Python and the time">
 </p>
+
+The picture shows what your prompt shows, such as the name of your machine or a cloud account. `--blur TEXT` hides a text wherever the picture writes it:
+
+```bash
+pyclishot -o git-blur.png --theme bash --blur user@ubuntu --blur archidote "git log --oneline --graph -8"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-blur.png"
+       width="70%" alt="The output of git log in the terminal of Ubuntu, where two names are blurred: the one of the user and the machine in the prompt, and the one of an account in the output">
+</p>
+
+### Hide the secrets
+
+`--blur-auto` looks for keys, tokens and passwords in the commands and in what they print, and hides them the same way. You do not have to name them:
+
+```bash
+pyclishot -o env.png --blur-auto "cat .env"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/env/env.png"
+       width="70%" alt="The output of cat .env, where the password and the key are blurred, and the rest is not">
+</p>
+
+The secrets are found by the 500 rules of [Betterleaks](https://github.com/betterleaks/betterleaks), on your machine: nothing is sent anywhere. They know the tokens of many services, private keys, and what is written after a name such as `password`. **They do not find every secret.** A password after an option such as `-p`, or alone in a line, looks like any other word: give it to `--blur`, and look at the picture before you post it.
+
+```bash
+pyclishot -o scan.png --blur-auto --blur 'Winter-2026' "nxc smb 10.0.0.4 -u admin -p 'Winter-2026'"
+```
 
 ### Several windows in one picture
 
@@ -151,6 +183,8 @@ The files of all the pictures of this page are in [`examples/`](https://github.c
 | `--git-branch` | Write the git branch of the current folder in the prompt, where the shell of the theme shows one: `main ❯` in the default window, `user@ubuntu:~ (main)$` in `bash`. `pyclishot` asks git for it before each command: after a command that changes the branch, the prompt has the new one. Where no branch is checked out, the prompt has the short hash of the commit. Outside a git repository, `pyclishot` says so and draws nothing. Not with `--theme terminal`: its prompt is the one of your shell, which shows a branch or not. |
 | `--git-branch-custom NAME` | The same, with `NAME` as the branch: git is not asked. For an output that was saved on another branch, or for a folder that is not a git repository. Not with `--git-branch`. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
+| `--blur TEXT` | Hide `TEXT` wherever the picture writes it: in a prompt, in a command, in what a command prints and in the title bar. For the name of your machine, a cloud account or a password. It is drawn blurred, as wide as it is, or as dots in the title bar, and neither the PNG nor the SVG holds it: the letters under the blur are others. `TEXT` is found as you write it, with its capitals and its small letters, and also where the end of a line cuts it in two. When it is written nowhere, `pyclishot` says so. What a program cut short, `my-ser…` for example, is not found: look at the picture before you post it. Repeat the option to hide several texts. Write a text that starts with a dash as `--blur=-secret`. |
+| `--blur-auto` | Hide the keys, the tokens and the passwords that Betterleaks finds in the commands, in what they print and in the titles, as `--blur` does. A secret is hidden wherever the picture writes it whole. A user name or an e-mail address is no secret, and stays: hide it with `--blur`. `pyclishot` says how many secrets it found, and of which kind. It does not find all of them: a password after `-p` is not found, and neither is a second copy that a program cut short. Look at the picture before you post it. It needs `pip install "pyclishot[auto]"`, and does not work on Windows. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |
 

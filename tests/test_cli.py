@@ -92,6 +92,7 @@ def shown(svg_path):
         ("git/git-exegol", ["--theme", "exegol", *GIT]),
         ("git/git-powershell", ["--theme", "powershell", *GIT]),
         ("git/git-bash", ["--theme", "bash", *GIT]),
+        ("git/git-blur", ["--theme", "bash", "--blur", "user@ubuntu", "--blur", "archidote", *GIT]),
         ("git/git-branch-custom", ["--git-branch-custom", "main", *GIT]),
         ("grep/grep", GREP),
         ("diff/diff", DIFF),

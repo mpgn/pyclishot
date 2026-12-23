@@ -13,7 +13,8 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import __version__, colors, prompt
+from . import __version__, colors, leaks, prompt
+from .blur import Blur
 from .render import png_size, svg_to_png
 from .run import handled, pty, run, show
 from .svg import build_svg
@@ -30,7 +31,7 @@ UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does 
 TERMINAL = "terminal"  # the theme that is the terminal of the user: the default window, with the colors of that terminal and the prompt of its shell
 DEFAULT_THEME = "mac"
 
-USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [--blur TEXT]... [--blur-auto] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -177,6 +178,20 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         help="draw the window with no title bar: no dots and no title above the lines (not with -t or --social, which write in that bar)",
     )
     p.add_argument("--social", default="", metavar="HANDLE", help='your handle on a social network, e.g. "@you": written at the right end of the title bar')
+    p.add_argument(
+        "--blur",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help="hide TEXT wherever the picture writes it, in a prompt, a command, an output or a title: the name of a machine, an account or a password for "
+        "example. It is drawn blurred, and neither the PNG nor the SVG holds it (repeatable; a text that starts with a dash is written --blur=TEXT)",
+    )
+    p.add_argument(
+        "--blur-auto",
+        action="store_true",
+        help="hide the keys, the tokens and the passwords that Betterleaks finds in the commands and in what they print, as --blur does. It does not find all "
+        'of them, the password of an option such as -p for example: look at the picture before you post it (needs pip install "pyclishot[auto]"; not on Windows)',
+    )
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
         "blocks",
@@ -545,6 +560,8 @@ def draw(argv: Sequence[str] | None) -> None:
     for option, given in (("-t", bool(args.title)), ("--social", bool(args.social))):
         if given and not args.topbar:
             parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
+    if not all(text.strip() for text in args.blur):
+        parser.error("--blur takes the text to hide: it is empty")
     if args.colors is not None and args.light:
         parser.error("--light and --colors do not go together: the window is light when the background of these colors is lighter than their text")
     own = args.theme == TERMINAL  # the window is the terminal of the user: its colors, and the prompt of its shell
@@ -555,6 +572,11 @@ def draw(argv: Sequence[str] | None) -> None:
                 parser.error(f"--theme {TERMINAL} and {option} do not go together: {why}")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
+    if args.blur_auto:
+        try:
+            leaks.package()
+        except leaks.Refused as e:
+            fail(str(e))
     if own and pty is None:  # told last: what is wrong in the command line is wrong on every system
         parser.error(f"--theme {TERMINAL} starts your shell in a pseudo-terminal to read its prompt: this system has none")
     branch = args.git_branch_custom
@@ -613,19 +635,34 @@ def draw(argv: Sequence[str] | None) -> None:
         if number not in hidden:
             shown[window].append((*played, shell))
 
-    first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)
+    found: list[str] = []  # the secrets that nobody named
+    if args.blur_auto:
+        blocks_shown = [block for group in shown for block in group]
+        try:
+            with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer below
+                found, rules = leaks.secrets(
+                    [*(text for command, raw, *_ in blocks_shown for text in (command, leaks.printed(raw, cols))), *args.title, args.social]
+                )
+        except leaks.Refused as e:  # no picture: it would show what it was asked to hide
+            fail(str(e))
+        told = ", ".join(f"{count} x {rule}" for rule, count in rules.items()) or "no secret"
+        warn(f"pyclishot: --blur-auto found {told}: look at the picture before you post it")
+    blur = Blur(args.blur, found)
+    first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme, blur)
     # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
-    title = args.title[0] if args.title else theme.style.title or " ".join(shown[0][0][0].split())
+    title, *below = map(blur.title, args.title or [theme.style.title or " ".join(shown[0][0][0].split())])
     svg, width, height = build_svg(
         first,
         title,
         fit=not args.title,
         theme=theme,
         background=args.background,
-        social=args.social,
+        social=blur.title(args.social),
         title_bar=args.topbar,
-        below=list(zip(others, args.title[1:], strict=True)),
+        below=list(zip(others, below, strict=True)),
     )
+    for number in sorted(blur.unseen):  # the text is not said again: it may be a password, and this may go to a log
+        warn(f"pyclishot: --blur hides nothing: its text{f' number {number}' if len(args.blur) > 1 else ''} is written nowhere in the picture")
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:
