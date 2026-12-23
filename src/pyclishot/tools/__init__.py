@@ -9,9 +9,10 @@ from collections.abc import Iterable, Iterator, Sequence
 
 from ..leaks import SHORTEST, parts
 from .base import HOME, Tool, accounts, addresses, domains, named, secrets
+from .bloodyad import BLOODYAD
 from .nxc import NXC
 
-KNOWN = (NXC,)
+KNOWN = (NXC, BLOODYAD)
 
 
 def known(command: str) -> list[Tool]:

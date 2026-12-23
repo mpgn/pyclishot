@@ -77,6 +77,10 @@ def test_a_title_that_names_a_tool_is_read_with_its_rules(tmp_path, capsys):
         ("cd lab && sudo /opt/nxc.exe smb h", ["nxc"]),
         ("ls ~/.nxc -l", []),
         ("my-nxc smb h", []),
+        ("bloodyAD -k get object bob", ["bloodyAD"]),
+        ("cd bloodyAD && ls", ["bloodyAD"]),  # more is hidden than needed, and pyclishot says which rules it used
+        ("my-bloodyad -k get object bob", []),
+        ("nxc smb h; python3 bloodyAD.py -k get object bob", ["nxc", "bloodyAD"]),
         ("nxcdb -h", []),
         ("git log", []),
     ],

@@ -17,7 +17,7 @@ Read this before you change the code or open a pull request. It says how the pro
 | `prompt.py` | The prompt of the user's shell for `--theme terminal`: starts the shell in a pseudo-terminal of its own, and reads the prompt that it draws there. |
 | `blur.py` | The texts that `--blur`, `--blur-auto` and `--blur-target` hide: finds them in the lines and in the titles, and takes them out. |
 | `leaks.py` | The secrets for `--blur-auto`: asks Betterleaks for them, an optional package, and says what to hide. |
-| `tools/` | The tools that `--blur-auto` has rules for, one file each: `nxc.py` for NetExec. `base.py` is what they have in common, and `__init__.py` lists them and reads each command with the rules of its tool. |
+| `tools/` | The tools that `--blur-auto` has rules for, one file each: `nxc.py` for NetExec, `bloodyad.py` for bloodyAD. `base.py` is what they have in common, and `__init__.py` lists them and reads each command with the rules of its tool. |
 | `glyphs.py` | How many columns a character takes, and whether DejaVu Sans Mono, the bundled font of the text, draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled fonts: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt. |
 

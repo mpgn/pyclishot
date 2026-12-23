@@ -42,6 +42,14 @@ pyclishot -o env.png --blur-auto "cat .env" @env.ansi
 pyclishot -o nxc.png --blur-auto "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
 pyclishot -o nxc-target.png --blur-auto --blur-target "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
 
+# bloodyad: the same with the rules for bloodyAD, which find a new password that no option introduces. The values are invented
+pyclishot -o bloodyad.png --blur-auto -t bloodyAD \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 get object 'SRV01\$' --attr distinguishedName,dNSHostName,ms-Mcs-AdmPwd" @get.ansi \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 set password bob Summer-2027" @set.ansi
+pyclishot -o bloodyad-target.png --blur-auto --blur-target -t bloodyAD \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 get object 'SRV01\$' --attr distinguishedName,dNSHostName,ms-Mcs-AdmPwd" @get.ansi \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 set password bob Summer-2027" @set.ansi
+
 # git with a name in the place of the branch: git is not asked, so that the picture is the same on any branch
 pyclishot -o git-branch-custom.png --git-branch-custom main "git log --oneline --graph -8" @git.ansi
 
