@@ -145,12 +145,8 @@ name = "pyclishot"
 version = "1.4.0"
 source = { editable = "." }
 dependencies = [
+    { name = "betterleaks-sdk", marker = "(platform_machine == 'aarch64' and sys_platform == 'darwin') or (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
     { name = "resvg-py" },
-]
-
-[package.optional-dependencies]
-auto = [
-    { name = "betterleaks-sdk", marker = "sys_platform != 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -163,10 +159,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "betterleaks-sdk", marker = "sys_platform != 'win32' and extra == 'auto'", specifier = ">=2.0.3,<3" },
+    { name = "betterleaks-sdk", marker = "(platform_machine == 'aarch64' and sys_platform == 'darwin') or (platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'x86_64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'arm64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')", specifier = ">=2.0.3,<3" },
     { name = "resvg-py", specifier = ">=0.5,<0.6" },
 ]
-provides-extras = ["auto"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -1,8 +1,8 @@
 """The secrets that --blur-auto hides: Betterleaks finds them in the commands and in what they print.
 
 The rules are the ones of its Python package, and nothing is added to them: an address, a name or a hash is no secret for them, and
-neither is a password that nothing around it tells. The package runs in this process, and sends nothing to anybody. It is not installed
-with pyclishot, for which it is large, and it does not exist on Windows: the extra `auto` brings it.
+neither is a password that nothing around it tells. The package runs in this process, and sends nothing to anybody. It comes with pyclishot
+on Linux and macOS, where it is a default dependency, and does not exist on Windows: there --blur-auto reads a command of a known tool alone.
 """
 
 import re
@@ -32,7 +32,7 @@ def package() -> ModuleType:
     try:
         import betterleaks_sdk
     except ImportError as e:
-        raise Refused('--blur-auto needs Betterleaks, which is installed apart: pip install "pyclishot[auto]"') from e
+        raise Refused("--blur-auto needs Betterleaks, which is not installed here: pip install betterleaks-sdk") from e
     return betterleaks_sdk
 
 

@@ -16,7 +16,7 @@ Read this before you change the code or open a pull request. It says how the pro
 | `colors.py` | The colors of a terminal for `--colors`: asks the terminal for them, reads and writes the file that keeps them. |
 | `prompt.py` | The prompt of the user's shell for `--theme terminal`: starts the shell in a pseudo-terminal of its own, and reads the prompt that it draws there. |
 | `blur.py` | The texts that `--blur`, `--blur-auto` and `--blur-target` hide: finds them in the lines and in the titles, and takes them out. |
-| `leaks.py` | The secrets for `--blur-auto`: asks Betterleaks for them, an optional package, and says what to hide. |
+| `leaks.py` | The secrets for `--blur-auto`: asks Betterleaks for them, a package absent on Windows, and says what to hide. |
 | `tools/` | The tools that `--blur-auto` has rules for, one file each: `nxc.py` for NetExec, `bloodyad.py` for bloodyAD. `base.py` is what they have in common, and `__init__.py` lists them and reads each command with the rules of its tool. |
 | `glyphs.py` | How many columns a character takes, and whether DejaVu Sans Mono, the bundled font of the text, draws it. |
 | `render.py` | Turns the SVG into a PNG with resvg and the bundled fonts: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt. |
@@ -71,7 +71,7 @@ The example of `--blur-auto`, `examples/env`, is checked in `tests/test_leaks.py
 
 ## Limits
 
-- `pyclishot` has one runtime dependency, `resvg-py`, and an optional one, `betterleaks-sdk`, which the extra `auto` installs for `--blur-auto`. Do not add another without the agreement of the maintainer: open an issue first.
+- On Linux and macOS `pyclishot` has two runtime dependencies, `resvg-py` and `betterleaks-sdk` (for `--blur-auto`); on Windows it has `resvg-py` alone, because Betterleaks has no wheel there. Do not add another dependency without the agreement of the maintainer: open an issue first.
 - `--blur-auto` hides what the rules of Betterleaks find, and what the rules of a tool find in its own commands. A rule for any command is not added here: it is for Betterleaks.
 - A tool is added with a file in `tools/`, its name in `KNOWN`, its file of tests and its example. A rule reads one shape of line, taken from the code of the tool, and comes with that line in the tests, and with one that looks like it and must stay readable. No real password, hash, address or name goes into a test or an example: invent them.
 - Do not change the version, the tags or the workflows in a pull request. The maintainer makes the releases.

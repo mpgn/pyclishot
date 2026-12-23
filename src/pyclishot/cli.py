@@ -192,8 +192,8 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         action="store_true",
         help="hide the keys, the tokens and the passwords that Betterleaks finds in the commands and in what they print, as --blur does. A command of "
         f"{', '.join(tool.name for tool in tools.KNOWN)} is read with rules of its own too: they find the password of its options, and the hashes. "
-        'Not every secret is found: look at the picture before you post it (needs pip install "pyclishot[auto]", but for the commands of these tools; '
-        "Betterleaks is not on Windows)",
+        "Not every secret is found: look at the picture before you post it (Betterleaks comes with pyclishot on Linux and macOS, not on Windows, "
+        "where --blur-auto still reads a command of these tools)",
     )
     p.add_argument(
         "--blur-target",

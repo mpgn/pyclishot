@@ -198,7 +198,7 @@ def test_without_betterleaks_the_option_says_how_to_install_it_before_a_command_
     monkeypatch.setattr(leaks, "sys", SimpleNamespace(platform="linux"))
     with pytest.raises(SystemExit) as end:
         main(["-o", str(tmp_path / "shot.png"), "--blur-auto", f"echo ran > {tmp_path / 'ran'}"])
-    assert end.value.code == 'pyclishot: error: --blur-auto needs Betterleaks, which is installed apart: pip install "pyclishot[auto]"'
+    assert end.value.code == "pyclishot: error: --blur-auto needs Betterleaks, which is not installed here: pip install betterleaks-sdk"
     assert not list(tmp_path.iterdir())
 
 
