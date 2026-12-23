@@ -1,10 +1,13 @@
 """pyclishot.screen(): a program that makes the picture of itself, and that runs once."""
 
+import inspect
+import ipaddress
 import os
 import shlex
 import signal
 import subprocess
 import sys
+from importlib.util import find_spec
 
 import pytest
 from PIL import Image
@@ -12,6 +15,7 @@ from test_blur import rows
 from test_run import at_a_keyboard, ended, needs_terminal, read_until
 
 from pyclishot import library
+from pyclishot.cli import DEFAULT_THEME, main
 
 # What each program does before its own lines: it reads its option and asks for its picture, as the README shows
 START = """\
@@ -193,10 +197,10 @@ def test_the_command_is_the_one_that_was_typed_without_the_option(monkeypatch, t
         (tmp_path / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"/usr/bin:{tmp_path}/bin")
 
-    def command(script, *words, option="--screen"):
+    def command(script, *words, option="--screen", out=None):
         monkeypatch.setattr(sys, "orig_argv", ["/usr/bin/python3", *words])
         monkeypatch.setattr(sys, "argv", [script])
-        return library.typed(option), library.program_name()
+        return library.typed(option, out), library.program_name()
 
     assert command("toto.py", "toto.py", "a", "--screen", "b c") == ("python3 toto.py a 'b c'", "toto")
     assert command("toto.py", "-W", "error", "toto.py", "--shot", option="--shot") == ("python3 -W error toto.py", "toto")
@@ -204,3 +208,101 @@ def test_the_command_is_the_one_that_was_typed_without_the_option(monkeypatch, t
     assert command(f"{tmp_path}/bin/tool", f"{tmp_path}/bin/tool", "a", "--screen") == ("tool a", "tool")
     assert command("/x/scan/__main__.py", "-m", "scan", "--screen", "a") == ("python3 -m scan a", "scan")
     assert command("-c", "-c", "x()", "--screen") == (shlex.join(["python3", "-c", "x()"]), "screen")
+    # an option that takes the name of the picture: the word after it is that name, and not a target
+    assert command("toto.py", "toto.py", "a", "--screen", "./b.png", out="b.png") == ("python3 toto.py a", "toto")
+    assert command("toto.py", "toto.py", "--screen=b.png", "a", "b.png", out="b.png") == ("python3 toto.py a b.png", "toto")
+    assert command("toto.py", "toto.py", "--screen", "a", out="a.png") == ("python3 toto.py a", "toto")
+
+
+SECRET = "Sapin'4417"  # with a quote, which the command writes in another way
+
+
+@needs_terminal
+def test_a_text_to_hide_is_nowhere_in_the_picture_and_still_on_the_terminal(tmp_path, toto):
+    lines = "print('login with', args.password, 'on', args.target)"
+    argv = toto(lines, "blur=[args.password, args.token, [args.target]]")
+    source = (tmp_path / "toto.py").read_text(encoding="utf-8")
+    options = 'parser.add_argument("-p", "--password")\nparser.add_argument("--token")\nargs = parser'
+    (tmp_path / "toto.py").write_text(source.replace("args = parser", options), encoding="utf-8")
+    done = play(tmp_path, [*argv, "srv-9", "-p", SECRET, "--screen"])
+    assert done.returncode == 0, done.stderr
+    assert (done.stderr, f"login with {SECRET} on srv-9" in done.stdout) == ("", True)  # a text that is not given, the token, is no error
+    svg = (tmp_path / "toto.svg").read_text(encoding="utf-8")
+    assert "login with" in svg and not any(part in svg for part in ("Sapin", "4417", "srv-9"))
+
+
+@needs_terminal
+def test_the_secrets_and_the_addresses_are_looked_for_when_asked(tmp_path, toto):
+    line = "SMB         192.0.2.10      445    SRV01            [+] corp.example\\\\alice:Sapin-4417 (Pwn3d!)"
+    argv = toto(f"print('{line}')", "blur_auto=True, blur_target=True, command='nxc smb 192.0.2.10 -u alice -p Sapin-4417'")
+    # as where Betterleaks has no package: the rules of nxc are used without it
+    (tmp_path / "toto.py").write_text(
+        "import sys\nsys.modules['betterleaks_sdk'] = None\n" + (tmp_path / "toto.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    done = play(tmp_path, [*argv, "x", "--screen"])
+    assert done.returncode == 0, done.stderr
+    assert "--blur-auto (nxc) found 1 x password: " in done.stderr and "--blur-target found 1 x address: " in done.stderr
+    svg = (tmp_path / "toto.svg").read_text(encoding="utf-8")
+    assert "alice" in svg and "SRV01" in svg and not any(secret in svg for secret in ("Sapin-4417", "192.0.2.10"))
+
+
+@needs_terminal
+@pytest.mark.skipif(find_spec("betterleaks_sdk") is None, reason="Betterleaks has no Python package for this system")
+def test_betterleaks_looks_for_the_secrets_of_any_program(tmp_path, toto):
+    token = "ghp_" + "x7Kq2Vw9Lr4Tz8Nc1Hd6" + "Jm3Pb5Yf0Gs2Ae7U"  # in two parts: a scan of this file would find it
+    done = play(tmp_path, [*toto(f"print('GITHUB_TOKEN={token}')", "blur_auto=True"), "x", "--screen"])
+    assert done.returncode == 0, done.stderr
+    assert "--blur-auto (betterleaks) found 1 x github" in done.stderr
+    svg = (tmp_path / "toto.svg").read_text(encoding="utf-8")
+    assert "GITHUB_TOKEN" in svg and token[4:] not in svg
+
+
+@needs_terminal
+def test_without_betterleaks_a_program_that_needs_it_stops_before_its_work(tmp_path, toto):
+    argv = toto("print('work')", "blur_auto=True")
+    (tmp_path / "toto.py").write_text(
+        "import sys\nsys.modules['betterleaks_sdk'] = None\n" + (tmp_path / "toto.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    done = play(tmp_path, [*argv, "x", "--screen"])
+    assert (done.returncode, done.stdout, runs(tmp_path)) == (1, "", 0)
+    assert done.stderr == "pyclishot: error: blur_auto needs Betterleaks, which is not installed here: give each text to hide with blur\n"
+
+
+@needs_terminal
+@pytest.mark.parametrize(("theme", "light"), [("Dracula", False), ("dracula", True), ("exegol", False)])  # the prompt of Exegol writes the time
+def test_the_window_is_the_one_of_the_command_line_with_the_same_theme_and_the_same_width(tmp_path, toto, monkeypatch, theme, light):
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1767225600")
+    long = "x" * 90
+    argv = toto(f"print('\\033[31mred\\033[0m {long}', os.get_terminal_size().columns)", f"theme='{theme}', light={light}, cols=60, command='toto x'")
+    assert play(tmp_path, [*argv, "x", "--screen"]).returncode == 0
+    (tmp_path / "out.txt").write_text(f"\033[31mred\033[0m {long} 60\n", encoding="utf-8")
+    main(["-o", str(tmp_path / "cli.svg"), "--theme", theme, "--cols", "60", *["--light"] * light, "toto x", f"@{tmp_path / 'out.txt'}"])
+    assert (tmp_path / "toto.svg").read_text(encoding="utf-8") == (tmp_path / "cli.svg").read_text(encoding="utf-8")
+
+
+@needs_terminal
+@pytest.mark.parametrize(
+    ("given", "why"),
+    [
+        ("theme='nord'", "theme is one of mac, "),
+        ("cols=0", "cols is a number of columns, from 1 to 65535: 0"),
+        ("cols='80'", "cols is a number of columns, from 1 to 65535: '80'"),
+        ("blur=True", "blur takes the texts to hide, blur=[password] for example"),
+    ],
+)
+def test_an_argument_that_cannot_be_used_stops_the_program_before_its_work(tmp_path, toto, given, why):
+    done = play(tmp_path, [*toto("print('work')", given), "x", "--screen"])
+    assert (done.returncode, done.stdout, runs(tmp_path)) == (1, "", 0)
+    assert done.stderr.startswith(f"pyclishot: error: {why}")
+
+
+def test_the_texts_to_hide_are_given_alone_or_in_lists_and_the_empty_ones_are_left_out():
+    network = ipaddress.ip_network("192.0.2.0/24")  # it gives its addresses one by one to who asks
+    assert library.texts(None) == library.texts([]) == library.texts(["", None, " "]) == library.texts(False) == []
+    assert library.texts("abc") == library.texts(b"abc") == library.texts(iter(["abc"])) == ["abc"]
+    assert library.texts([["a", None], ("b",), 445, network]) == ["a", "b", "445", "192.0.2.0/24"]
+    assert library.texts("a'b") == ["a'b", "a'\"'\"'b"]
+
+
+def test_the_default_theme_is_the_one_of_the_command_line():
+    assert inspect.signature(library.screen).parameters["theme"].default == DEFAULT_THEME

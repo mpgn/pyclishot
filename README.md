@@ -185,7 +185,23 @@ print("scan of", args.target)
 `python toto.py 10.0.0.4 --screen` then works as usual, and writes `toto.png` and `toto.svg` when it ends. The picture shows `python toto.py 10.0.0.4`, without `--screen`, and all that is printed after the call, by the programs that yours starts too. **Your program runs once**: a scan is not done a second time for the picture. It is drawn also when the program fails or is stopped with Ctrl-C.
 
 - Call it right after the options are read, before your program opens a connection or starts a thread.
-- `pyclishot.screen("scan.png")` names the picture, which replaces the one before. `command="..."` gives the command to draw, when it was typed in a way that Python does not know: with an alias, a pipe or `uv run`. `option="--shot"` tells the name of your option, when it is not `--screen`.
+- The arguments have the names of the options of the command line, and none is needed:
+
+```python
+pyclishot.screen(
+    "scan.png",  # the picture, toto.png if you do not name it: it replaces the one before
+    blur=[args.password, args.target],  # texts to hide: what is None or empty is left out
+    blur_auto=True,  # look for secrets, as --blur-auto does
+    blur_target=True,  # hide the IP addresses, as --blur-target does
+    theme="dracula",
+    light=True,
+    cols=100,  # the width of the terminal: a longer line goes on at the next line
+)
+```
+
+- **Nothing is hidden unless you ask for it**: a password that is in the command or in the output can be read in the picture. Your program knows its own secrets: give them to `blur`. `blur_auto` finds others, not all of them. It uses its rules for `nxc` and `bloodyAD` when the command is one of these tools, not when your program starts them: the hashes that they print there may stay readable.
+- `--screen scan.png` works too, with `add_argument("--screen", nargs="?", const="toto.png")` and `pyclishot.screen(args.screen)`: the command is drawn without the option and without that name.
+- `command="..."` gives the command to draw, when it was typed in a way that Python does not know: with an alias, a pipe or `uv run`. `option="--shot"` tells the name of your option, when it is not `--screen`.
 - It needs Linux or macOS. On Windows the program stops at the call and says why.
 
 ## Documentation

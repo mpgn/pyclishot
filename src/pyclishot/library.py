@@ -9,29 +9,58 @@ import re
 import shlex
 import sys
 import traceback
+from collections.abc import Collection, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from .blur import Blur
+    from .theme import Theme
 
 recorded = False  # whether this process is already the program that is recorded
 
 
-def screen(out: str | os.PathLike[str] | None = None, command: str | None = None, option: str = "--screen") -> None:
+def screen(
+    out: str | os.PathLike[str] | None = None,
+    *,
+    blur: object = None,
+    blur_auto: bool = False,
+    blur_target: bool = False,
+    theme: str = "mac",
+    light: bool = False,
+    cols: int | None = None,
+    command: str | None = None,
+    option: str = "--screen",
+) -> None:
     """From this line to the end of the program, record what it prints, then draw it with its command in the picture `out`.
 
     The caller decides when: `if args.screen: pyclishot.screen()`. What was printed before is not in the picture. Call it before the
     program opens a connection or starts a thread: a thread does not follow it in the process where it goes on.
 
     `out` is a .png file, with an .svg next to it, or an .svg alone: by default the name of the program, in the current folder.
-    `command` is the command to draw. By default it is the one of this program without `option`, the option that asks for the picture.
-    The system does not tell what was typed before Python started: an alias, a pipe or `uv run` are not in it.
+
+    `blur`, `blur_auto`, `blur_target`, `theme`, `light` and `cols` are the options of the command line that have these names. `blur` is a text
+    to hide or several, `blur=[args.password, args.target]` for example: what is None or empty there is left out, as an option that was not given.
+    `blur_auto` hides the secrets that are found, and not every one is. It knows a tool by its name in the command: in a program that starts
+    nxc, the rules of nxc are not used. `blur_target` hides the IP addresses. With `cols`, the program sees a terminal of that width, and a
+    longer line goes on at the next line of the picture.
+
+    `command` is the command to draw. By default it is the one of this program without `option`, the option that asks for the picture, and
+    without the name of the picture where that option takes it. The system does not tell what was typed before Python started: an alias,
+    a pipe or `uv run` are not in it.
 
     The program ends with its own exit status, also when it fails or is interrupted: the picture is drawn all the same.
-    Where it cannot be made, on Windows or in a folder that cannot be written, the program stops here, before it does its work.
+    Where it cannot be made, on Windows, in a folder that cannot be written or with a theme that does not exist, the program stops here,
+    before it does its work.
     """
     global recorded
     if recorded:
         return
     # not with the module: a program that is not asked for a picture does not wait for the renderer to load
-    from . import cli, run
+    from . import cli, leaks, run
+    from .theme import THEMES
 
     if run.pty is None:
         cli.fail(f"{option} records the program in a pseudo-terminal: this system has none. Draw it with: pyclishot -o FILE COMMAND")
@@ -41,18 +70,37 @@ def screen(out: str | os.PathLike[str] | None = None, command: str | None = None
         cli.fail(str(e))
     for file in dict.fromkeys((svg_path, path)):
         cli.writable(file)
-    command = typed(option) if command is None else command
+    theme = str(theme).lower()  # Kali and PowerShell are names too
+    if theme not in THEMES:
+        cli.fail(f"theme is one of {', '.join(THEMES)}: {theme!r}")
+    if cols is not None and not (isinstance(cols, int) and 0 < cols <= cli.MAX_COLS):
+        cli.fail(f"cols is a number of columns, from 1 to {cli.MAX_COLS}: {cols!r}")
+    try:
+        hidden = texts(blur)
+    except ValueError as e:
+        cli.fail(str(e))
+    command = typed(option, out) if command is None else command
+    try:
+        betterleaks = blur_auto and cli.has_betterleaks([command])
+    except leaks.Refused:  # its own words name the options of the command line
+        cli.fail("blur_auto needs Betterleaks, which is not installed here: give each text to hide with blur")
+    when = cli.now()  # some themes write in the prompt when the command was typed
+    width = cli.COLS if cols is None else cols
     flush()  # what waits to be written would be written by both processes
 
     first, status = os.getpid(), 1
     given = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__  # the recording is shown by the real ones, whatever the program put in their place
     try:
-        played = run.split(cli.COLS)
+        played = run.split(width)
         if played is not None:
             output, status = played
             status = status if status >= 0 else 128 - status  # as a shell tells that a signal ended a program
-            draw(command, output, path)
+            if output and not output.endswith(b"\n"):
+                cli.say()
+            printed = output.decode("utf-8", errors="replace")
+            found = cli.blurred(hidden, [(command, printed)], [], width, blur_auto, blur_target, betterleaks)
+            draw((command, printed, when), path, THEMES[theme][light], cols, found)
     except SystemExit as e:  # the picture cannot be written, or a signal ends the recording
         if isinstance(e.code, str):
             cli.warn(e.code)
@@ -72,17 +120,35 @@ def screen(out: str | os.PathLike[str] | None = None, command: str | None = None
         sys.stdout.reconfigure(line_buffering=True)
 
 
-def draw(command: str, output: bytes, path: Path) -> None:
-    """Draw the program that was recorded as the command line draws a command with no option."""
+def draw(block: "tuple[str, str, datetime]", path: Path, theme: "Theme", cols: int | None, blur: "Blur") -> None:
+    """Draw the program that was recorded as the command line draws a command. `block` is that command, what it printed and when it was run.
+
+    That a text of `blur` is written nowhere is not said, as the command line does: a program gives its password each time, printed or not.
+    """
     from . import cli
     from .svg import build_svg
     from .terminal import windows
 
-    if output and not output.endswith(b"\n"):
-        cli.say()
-    [lines] = windows([[(command, output.decode("utf-8", errors="replace"))]], cols=cli.COLS, widest=cli.WIDEST)
-    svg, width, height = build_svg(lines, " ".join(command.split()), fit=True)
-    cli.save(svg, width, height, path, cli.SCALE)
+    width, widest = (cli.COLS, cli.WIDEST) if cols is None else (cols, None)  # a width that is asked for is kept: no line widens the window
+    [lines] = windows([[block]], cols=width, widest=widest, theme=theme, blur=blur)
+    title = blur.title(theme.style.title or " ".join(block[0].split()))
+    cli.save(*build_svg(lines, title, fit=True, theme=theme), path, cli.SCALE)
+
+
+def texts(blur: object) -> list[str]:
+    """The texts to hide: the one that is given, or those of a list, and of a list in it, as the values of an option that takes several.
+
+    Raises ValueError for True: it would hide the word True, and nothing else.
+    """
+    if blur is None or blur is False:
+        return []
+    if blur is True:
+        raise ValueError("blur takes the texts to hide, blur=[password] for example: blur_auto=True looks for the secrets")
+    if isinstance(blur, (Collection, Iterator)) and not isinstance(blur, (str, bytes)):
+        return [text for item in blur for text in texts(item)]
+    text = os.fsdecode(blur) if isinstance(blur, bytes) else str(blur)
+    # the command is drawn as a shell takes it: a quote in a password is written there in another way
+    return [form for form in dict.fromkeys((text, text.replace("'", "'\"'\"'"))) if form.strip()]
 
 
 def flush() -> None:
@@ -102,15 +168,15 @@ def program_name() -> str:
     return name if re.match(r"\w", name) else "screen"  # `python -c` and a program read from the standard input have none
 
 
-def typed(option: str) -> str:
-    """The command that started this program, as it was most likely typed, without `option`.
+def typed(option: str, out: str | os.PathLike[str] | None = None) -> str:
+    """The command that started this program, as it was most likely typed, without `option` and the name of the picture `out` that follows it.
 
     Python knows its own words: `python3 ./toto.py`, also when only `./toto.py` was typed. A script that can be run by its name is told so.
     """
     python, *words = sys.orig_argv
     script = sys.argv[0] if sys.argv else ""
     at = words.index(script) if script in words else -1
-    before, given = [os.path.basename(python), *words[: at + 1]], [word for word in words[at + 1 :] if word != option]
+    before, given = [os.path.basename(python), *words[: at + 1]], without(words[at + 1 :], option, out)
     if at >= 0 and os.access(script, os.X_OK) and os.path.isfile(script):
         folder, name = os.path.split(script)
         if folder and folder in os.environ.get("PATH", "").split(os.pathsep):
@@ -118,3 +184,18 @@ def typed(option: str) -> str:
         elif folder:
             before = [script]
     return shlex.join([*before, *given])
+
+
+def without(words: list[str], option: str, out: str | os.PathLike[str] | None) -> list[str]:
+    """The words of a command without `option`, written alone, --screen=FILE or --screen FILE.
+
+    Whether the option takes a value is not known here: the word after it is one when it is `out`, the picture that the program asks for.
+    """
+    kept: list[str] = []
+    before = ""
+    for word in words:
+        value = before == option and out is not None and Path(word) == Path(out)
+        if word != option and not word.startswith(f"{option}=") and not value:
+            kept.append(word)
+        before = word
+    return kept

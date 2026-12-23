@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -587,14 +587,10 @@ def draw(argv: Sequence[str] | None) -> None:
                 parser.error(f"--theme {TERMINAL} and {option} do not go together: {why}")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
-    betterleaks = args.blur_auto  # whether it looks for secrets too: a command of a tool that has rules here does without it
-    if args.blur_auto:
-        try:
-            leaks.package()
-        except leaks.Refused as e:
-            betterleaks = False
-            if not all(tools.known(command) for number, (command, _, _) in enumerate(blocks, 1) if number not in hidden):
-                fail(str(e))
+    try:
+        betterleaks = args.blur_auto and has_betterleaks(command for number, (command, _, _) in enumerate(blocks, 1) if number not in hidden)
+    except leaks.Refused as e:
+        fail(str(e))
     if own and pty is None:  # told last: what is wrong in the command line is wrong on every system
         parser.error(f"--theme {TERMINAL} starts your shell in a pseudo-terminal to read its prompt: this system has none")
     branch = args.git_branch_custom
@@ -652,28 +648,8 @@ def draw(argv: Sequence[str] | None) -> None:
         if number not in hidden:
             shown[window].append((*played, shell))
 
-    found: list[str] = []  # the secrets that nobody named
-    rules = None
-    if args.blur_auto or args.blur_target:
-        printed = [(command, leaks.printed(raw, cols)) for group in shown for command, raw, *_ in group]
-        others = [*args.title, args.social]
-        rules = tools.Rules(printed, others, auto=args.blur_auto, target=args.blur_target)
-        found = rules.everywhere()
-    if rules and args.blur_auto:
-        kinds, read_by = rules.secrets, rules.names
-        if betterleaks:
-            try:
-                with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer below
-                    leaked, by_rule = leaks.secrets([*(text for block in printed for text in block), *others])
-            except leaks.Refused as e:  # no picture: it would show what it was asked to hide
-                fail(str(e))
-            found += leaked
-            kinds, read_by = by_rule | kinds, [*read_by, "betterleaks"]
-        told = Counter([*kinds.values(), *["account in a path"] * len(rules.accounts)])
-        tell(f"--blur-auto ({', '.join(read_by)})", told, "no secret")  # says which rules: a tool is not known when an alias or a script runs it
-    if rules and args.blur_target:
-        tell("--blur-target", Counter({"address": len(rules.addresses), "domain": len(rules.domains)}), "no address and no domain")
-    blur = Blur(args.blur, found, rules and rules.places)
+    ran = [(command, raw) for group in shown for command, raw, *_ in group]
+    blur = blurred(args.blur, ran, [*args.title, args.social], cols, args.blur_auto, args.blur_target, betterleaks)
     first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme, blur)
     # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
     title, *below = map(blur.title, args.title or [theme.style.title or " ".join(shown[0][0][0].split())])
@@ -690,6 +666,48 @@ def draw(argv: Sequence[str] | None) -> None:
     for number in sorted(blur.unseen):  # the text is not said again: it may be a password, and this may go to a log
         warn(f"pyclishot: --blur hides nothing: its text{f' number {number}' if len(args.blur) > 1 else ''} is written nowhere in the picture")
     save(svg, width, height, out, args.scale)
+
+
+def has_betterleaks(commands: Iterable[str]) -> bool:
+    """Whether --blur-auto asks Betterleaks too. Where it is missing, a command of a tool that has rules here does without it.
+
+    Raises leaks.Refused where it is missing and one of the `commands` needs it.
+    """
+    try:
+        leaks.package()
+    except leaks.Refused:
+        if not all(map(tools.known, commands)):
+            raise
+        return False
+    return True
+
+
+def blurred(texts: Sequence[str], blocks: Sequence[tuple[str, str]], others: Sequence[str], cols: int, auto: bool, target: bool, betterleaks: bool) -> Blur:
+    """What a picture hides: the `texts`, and what nobody named, with `auto` the secrets and with `target` the addresses and the domains.
+
+    They are looked for in the `blocks`, each command with what it printed in a terminal `cols` columns wide, and in the `others`, the texts
+    of the title bar. How many were found is said. With `betterleaks`, which has_betterleaks() tells, the secrets are the ones that it finds too.
+    """
+    if not auto and not target:
+        return Blur(texts)
+    printed = [(command, leaks.printed(raw, cols)) for command, raw in blocks]
+    rules = tools.Rules(printed, others, auto=auto, target=target)
+    found = rules.everywhere()
+    if auto:
+        kinds, read_by = rules.secrets, rules.names
+        if betterleaks:
+            try:
+                with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer in save()
+                    leaked, by_rule = leaks.secrets([*(text for block in printed for text in block), *others])
+            except leaks.Refused as e:  # no picture: it would show what it was asked to hide
+                fail(str(e))
+            found += leaked
+            kinds, read_by = by_rule | kinds, [*read_by, "betterleaks"]
+        told = Counter([*kinds.values(), *["account in a path"] * len(rules.accounts)])
+        tell(f"--blur-auto ({', '.join(read_by)})", told, "no secret")  # says which rules: a tool is not known when an alias or a script runs it
+    if target:
+        tell("--blur-target", Counter({"address": len(rules.addresses), "domain": len(rules.domains)}), "no address and no domain")
+    return Blur(texts, found, rules.places)
 
 
 def files_of(name: str) -> tuple[Path, Path]:
