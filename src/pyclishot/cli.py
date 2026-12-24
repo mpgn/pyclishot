@@ -9,11 +9,13 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import __version__, colors, prompt
+from . import __version__, colors, leaks, prompt, tools
+from .blur import Blur
 from .render import png_size, svg_to_png
 from .run import handled, pty, run, show
 from .svg import build_svg
@@ -24,13 +26,14 @@ MAX_PIXELS = 100_000_000  # refuse to rasterize more than this: memory and time 
 MAX_COLS = 65535  # the widest terminal that the system can tell a program about
 COLS = 120  # the width of the terminal that a command sees, unless --cols fixes another one
 WIDEST = 210  # without --cols, a line longer than the terminal widens the window instead of going on at the next line: up to this many columns
+SCALE = 2  # PNG pixels per SVG unit
 MAX_SCALE = 100  # the smallest window is over the limit of pixels well before
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")  # what a text does not hold: the escape that starts a color, for example
 UNPRINTED = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # what one line of a text does not hold: the same, and what ends a line or moves along it
 TERMINAL = "terminal"  # the theme that is the terminal of the user: the default window, with the colors of that terminal and the prompt of its shell
 DEFAULT_THEME = "mac"
 
-USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [-f FILE]... [COMMAND [@FILE]]..."
+USAGE = "%(prog)s -o FILE [-t TITLE]... [-H TEXT]... [--head N] [--tail N] [--hidden N[,N...]]... [--cols N] [--scale N] [--theme NAME] [--light] [--colors terminal|FILE] [--save-colors FILE] [--git-branch] [--git-branch-custom NAME] [--no-background] [--no-topbar] [--social HANDLE] [--blur TEXT]... [--blur-auto] [--blur-target] [-f FILE]... [COMMAND [@FILE]]..."
 EXAMPLES = """\
 examples:
   pyclishot -o git.png "git log --oneline --graph -8"
@@ -127,7 +130,7 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
     )
     # --colors came after --cols: the short forms that meant --cols until then would be refused as ambiguous, and a script that has one would stop working
     p.add_argument("--col", "--co", "--c", dest="cols", type=positive(int, "integer", MAX_COLS), metavar="N", help=argparse.SUPPRESS)
-    p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=2, metavar="N", help="PNG pixels per SVG unit (default: 2)")
+    p.add_argument("--scale", type=positive(float, "number", MAX_SCALE), default=SCALE, metavar="N", help=f"PNG pixels per SVG unit (default: {SCALE})")
     p.add_argument(
         "--theme",
         type=str.lower,  # Kali and PowerShell are names too
@@ -177,6 +180,27 @@ def build_parser(part: bool = False) -> argparse.ArgumentParser:
         help="draw the window with no title bar: no dots and no title above the lines (not with -t or --social, which write in that bar)",
     )
     p.add_argument("--social", default="", metavar="HANDLE", help='your handle on a social network, e.g. "@you": written at the right end of the title bar')
+    p.add_argument(
+        "--blur",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help="hide TEXT wherever the picture writes it, in a prompt, a command, an output or a title: the name of a machine, an account or a password for "
+        "example. It is drawn blurred, and neither the PNG nor the SVG holds it (repeatable; a text that starts with a dash is written --blur=TEXT)",
+    )
+    p.add_argument(
+        "--blur-auto",
+        action="store_true",
+        help="hide the keys, the tokens and the passwords that Betterleaks finds in the commands and in what they print, as --blur does. A command of "
+        f"{', '.join(tool.name for tool in tools.KNOWN)} is read with rules of its own too: they find the password of its options, and the hashes. "
+        "Not every secret is found: look at the picture before you post it (Betterleaks comes with pyclishot on Linux and macOS, not on Windows, "
+        "where --blur-auto still reads a command of these tools)",
+    )
+    p.add_argument(
+        "--blur-target",
+        action="store_true",
+        help="hide the IP addresses, and the domain that a command of a known tool names. The name of a machine stays: hide it with --blur",
+    )
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument(
         "blocks",
@@ -268,6 +292,12 @@ def say(line: str = "") -> None:
     """Write a line on the standard output. That nobody reads it is not an error."""
     if sys.stdout is not None:
         show((line + os.linesep).encode(sys.stdout.encoding or "utf-8", errors="replace"))
+
+
+def tell(option: str, kinds: Mapping[str, int], nothing: str) -> None:
+    """Say what an option hid that nobody named: how many texts of each kind, and none of them."""
+    found = ", ".join(f"{count} x {kind}" for kind, count in kinds.items() if count) or nothing
+    warn(f"pyclishot: {option} found {found}: look at the picture before you post it")
 
 
 def warn(line: str) -> None:
@@ -545,6 +575,8 @@ def draw(argv: Sequence[str] | None) -> None:
     for option, given in (("-t", bool(args.title)), ("--social", bool(args.social))):
         if given and not args.topbar:
             parser.error(f"{option} and --no-topbar do not go together: {option} writes in the title bar")
+    if not all(text.strip() for text in args.blur):
+        parser.error("--blur takes the text to hide: it is empty")
     if args.colors is not None and args.light:
         parser.error("--light and --colors do not go together: the window is light when the background of these colors is lighter than their text")
     own = args.theme == TERMINAL  # the window is the terminal of the user: its colors, and the prompt of its shell
@@ -555,6 +587,10 @@ def draw(argv: Sequence[str] | None) -> None:
                 parser.error(f"--theme {TERMINAL} and {option} do not go together: {why}")
     if args.save_colors is not None and args.colors is None:
         parser.error("--save-colors keeps the colors of --colors: give --colors terminal, or --colors FILE")
+    try:
+        betterleaks = args.blur_auto and has_betterleaks(command for number, (command, _, _) in enumerate(blocks, 1) if number not in hidden)
+    except leaks.Refused as e:
+        fail(str(e))
     if own and pty is None:  # told last: what is wrong in the command line is wrong on every system
         parser.error(f"--theme {TERMINAL} starts your shell in a pseudo-terminal to read its prompt: this system has none")
     branch = args.git_branch_custom
@@ -562,11 +598,10 @@ def draw(argv: Sequence[str] | None) -> None:
         parser.error("--git-branch and --git-branch-custom do not go together: the prompt shows the branch that git tells, or the name that you give")
     if branch is not None and (not branch.strip() or UNPRINTED.search(branch)):  # a prompt writes the name on its line, as it is
         parser.error(f"--git-branch-custom takes the name of a branch, with no control character: {branch!r}")
-    out = Path(args.out)
-    kind = out.suffix.lower()
-    if kind not in (".png", ".svg"):
-        parser.error(f"the output file must end in .png or .svg: {args.out}")
-    svg_path = out if kind == ".svg" else out.with_suffix(".svg")
+    try:
+        out, svg_path = files_of(args.out)
+    except ValueError as e:
+        parser.error(str(e))
 
     # what can fail is checked before a command runs
     keep = None if args.save_colors is None else Path(args.save_colors)
@@ -613,33 +648,105 @@ def draw(argv: Sequence[str] | None) -> None:
         if number not in hidden:
             shown[window].append((*played, shell))
 
-    first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme)
+    ran = [(command, raw) for group in shown for command, raw, *_ in group]
+    blur = blurred(args.blur, ran, [*args.title, args.social], cols, args.blur_auto, args.blur_target, betterleaks)
+    first, *others = windows(shown, args.highlight, cols, args.head, args.tail, widest, theme, blur)
     # by default the title of the terminal that the theme looks like, or the first command that is drawn, on one line: it is cut to the width of the window
-    title = args.title[0] if args.title else theme.style.title or " ".join(shown[0][0][0].split())
+    title, *below = map(blur.title, args.title or [theme.style.title or " ".join(shown[0][0][0].split())])
     svg, width, height = build_svg(
         first,
         title,
         fit=not args.title,
         theme=theme,
         background=args.background,
-        social=args.social,
+        social=blur.title(args.social),
         title_bar=args.topbar,
-        below=list(zip(others, args.title[1:], strict=True)),
+        below=list(zip(others, below, strict=True)),
     )
+    for number in sorted(blur.unseen):  # the text is not said again: it may be a password, and this may go to a log
+        warn(f"pyclishot: --blur hides nothing: its text{f' number {number}' if len(args.blur) > 1 else ''} is written nowhere in the picture")
+    try:
+        save(svg, width, height, out, args.scale)
+    except TooLarge as e:
+        fail(f"{e}: lower --scale or shorten the output")
+
+
+def has_betterleaks(commands: Iterable[str]) -> bool:
+    """Whether --blur-auto asks Betterleaks too. Where it is missing, a command of a tool that has rules here does without it.
+
+    Raises leaks.Refused where it is missing and one of the `commands` needs it.
+    """
+    try:
+        leaks.package()
+    except leaks.Refused:
+        if not all(map(tools.known, commands)):
+            raise
+        return False
+    return True
+
+
+def blurred(texts: Sequence[str], blocks: Sequence[tuple[str, str]], others: Sequence[str], cols: int, auto: bool, target: bool, betterleaks: bool) -> Blur:
+    """What a picture hides: the `texts`, and what nobody named, with `auto` the secrets and with `target` the addresses and the domains.
+
+    They are looked for in the `blocks`, each command with what it printed in a terminal `cols` columns wide, and in the `others`, the texts
+    of the title bar. How many were found is said. With `betterleaks`, which has_betterleaks() tells, the secrets are the ones that it finds too.
+    """
+    if not auto and not target:
+        return Blur(texts)
+    printed = [(command, leaks.printed(raw, cols)) for command, raw in blocks]
+    rules = tools.Rules(printed, others, auto=auto, target=target)
+    found = rules.everywhere()
+    if auto:
+        kinds, read_by = rules.secrets, rules.names
+        if betterleaks:
+            try:
+                with handled({"SIGINT": signal.SIG_DFL}):  # as for the renderer in save()
+                    leaked, by_rule = leaks.secrets([*(text for block in printed for text in block), *others])
+            except leaks.Refused as e:  # no picture: it would show what it was asked to hide
+                fail(str(e))
+            found += leaked
+            kinds, read_by = by_rule | kinds, [*read_by, "betterleaks"]
+        told = Counter([*kinds.values(), *["account in a path"] * len(rules.accounts)])
+        tell(f"--blur-auto ({', '.join(read_by)})", told, "no secret")  # says which rules: a tool is not known when an alias or a script runs it
+    if target:
+        tell("--blur-target", Counter({"address": len(rules.addresses), "domain": len(rules.domains)}), "no address and no domain")
+    return Blur(texts, found, rules.places)
+
+
+def files_of(name: str) -> tuple[Path, Path]:
+    """The files of the picture `name`: the one that is asked for, and the SVG, which is the same with a .svg name."""
+    out = Path(name)
+    if out.suffix.lower() not in (".png", ".svg"):
+        raise ValueError(f"the output file must end in .png or .svg: {name}")
+    return out, out if out.suffix.lower() == ".svg" else out.with_suffix(".svg")
+
+
+class TooLarge(Exception):
+    """A picture that has too many pixels for a PNG: its SVG alone is written."""
+
+
+def save(svg: str, width: int, height: int, out: Path, scale: float) -> None:
+    """Write the files of a picture, the PNG with `scale` pixels for each one of the SVG, and say which.
+
+    Raises TooLarge, once the SVG is written, when the PNG would be too large.
+    """
+    out, svg_path = files_of(str(out))
     try:
         svg_path.write_text(svg, encoding="utf-8", newline="\n")
     except OSError as e:
         fail(f"cannot write {svg_path}: {e.strerror}")
-    if kind == ".svg":
+    if out == svg_path:
         say(str(svg_path))
         return
 
-    size = round(width * args.scale), round(height * args.scale)
+    size = round(width * scale), round(height * scale)
     if size[0] * size[1] > MAX_PIXELS:
-        fail(f"the picture would be {size[0]}x{size[1]} pixels: lower --scale or shorten the output")
+        with contextlib.suppress(OSError):
+            out.unlink()  # the PNG of another run, beside the new SVG, would be taken for the picture of this one
+        raise TooLarge(f"the picture would be {size[0]}x{size[1]} pixels")
     try:
         with handled({"SIGINT": signal.SIG_DFL}):  # the renderer does not look at what Python was told: Ctrl-C ends pyclishot at once
-            png = svg_to_png(svg, args.scale)
+            png = svg_to_png(svg, scale)
     except ValueError as e:
         fail(f"cannot render {svg_path}: {e}")
     try:

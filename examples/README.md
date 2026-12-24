@@ -32,6 +32,24 @@ pyclishot -o git-bash.png --theme bash "git log --oneline --graph -8" @git.ansi
 # git in the shell of Exegol: its prompt writes when the command was run, and SOURCE_DATE_EPOCH gives the date of the picture
 SOURCE_DATE_EPOCH=43168340017 pyclishot -o git-exegol.png --theme exegol "git log --oneline --graph -8" @git.ansi
 
+# git with two texts hidden: the name of the user and the machine in the prompt and in the title, and the name of an account in the output
+pyclishot -o git-blur.png --theme bash --blur user@ubuntu --blur archidote "git log --oneline --graph -8" @git.ansi
+
+# env: the secrets that Betterleaks finds are hidden. Betterleaks is not on Windows
+pyclishot -o env.png --blur-auto "cat .env" @env.ansi
+
+# nxc: the rules for NetExec find its secrets. Then the target is hidden too. The lines have its shapes, and invented values
+pyclishot -o nxc.png --blur-auto "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
+pyclishot -o nxc-target.png --blur-auto --blur-target "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus" @nxc.ansi
+
+# bloodyad: the same with the rules for bloodyAD, which find a new password that no option introduces. The values are invented
+pyclishot -o bloodyad.png --blur-auto -t bloodyAD \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 get object 'SRV01\$' --attr distinguishedName,dNSHostName,ms-Mcs-AdmPwd" @get.ansi \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 set password bob Summer-2027" @set.ansi
+pyclishot -o bloodyad-target.png --blur-auto --blur-target -t bloodyAD \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 get object 'SRV01\$' --attr distinguishedName,dNSHostName,ms-Mcs-AdmPwd" @get.ansi \
+    "bloodyAD --host 10.0.0.4 -d corp.example -u alice -p Winter-2026 set password bob Summer-2027" @set.ansi
+
 # git with a name in the place of the branch: git is not asked, so that the picture is the same on any branch
 pyclishot -o git-branch-custom.png --git-branch-custom main "git log --oneline --graph -8" @git.ansi
 

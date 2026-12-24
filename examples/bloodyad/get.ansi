@@ -1,0 +1,4 @@
+
+distinguishedName: CN=SRV01,OU=Servers,DC=corp,DC=example
+dNSHostName: srv01.corp.example
+ms-Mcs-AdmPwd: Spring-2019

@@ -26,7 +26,11 @@ classifiers = [
     "Topic :: Terminals",
     "Topic :: Utilities",
 ]
-dependencies = ["resvg-py>=0.5,<0.6"]  # each 0.x release of the renderer may move pixels: raise the limit once the examples are drawn again
+dependencies = [
+    "resvg-py>=0.5,<0.6",  # each 0.x release of the renderer may move pixels: raise the limit once the examples are drawn again
+    # for --blur-auto, about 10 MB. Only where it has a wheel: elsewhere pip would build it, and --blur-auto has the rules of NetExec and bloodyAD alone
+    "betterleaks-sdk>=2.0.3,<3; (sys_platform == 'linux' or sys_platform == 'darwin') and (platform_machine == 'x86_64' or platform_machine == 'aarch64' or platform_machine == 'arm64')",
+]
 
 [project.urls]
 Homepage = "https://github.com/mpgn/pyclishot"
@@ -49,6 +53,7 @@ packages = ["src/pyclishot"]
 
 [dependency-groups]
 dev = [
+    "betterleaks-sdk>=2.0.3,<3; sys_platform != 'win32'",
     "pillow>=10",
     "pytest>=8.0",
     "ruff>=0.8",

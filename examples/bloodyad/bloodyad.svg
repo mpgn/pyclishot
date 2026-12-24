@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1303" height="338" viewBox="0 0 1303 338" font-family="'DejaVu Sans Mono',monospace">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05070b"/><stop offset="1" stop-color="#120b24"/></linearGradient>
+</defs>
+<rect width="1303" height="338" fill="url(#bg)"/>
+<g fill="none" stroke="#8957e5" stroke-width="2">
+<rect x="53" y="63" width="1197" height="232" rx="3" stroke-opacity="0.207"/>
+<rect x="51" y="61" width="1201" height="236" rx="5" stroke-opacity="0.194"/>
+<rect x="49" y="59" width="1205" height="240" rx="7" stroke-opacity="0.179"/>
+<rect x="47" y="57" width="1209" height="244" rx="9" stroke-opacity="0.164"/>
+<rect x="45" y="55" width="1213" height="248" rx="11" stroke-opacity="0.148"/>
+<rect x="43" y="53" width="1217" height="252" rx="13" stroke-opacity="0.132"/>
+<rect x="41" y="51" width="1221" height="256" rx="15" stroke-opacity="0.116"/>
+<rect x="39" y="49" width="1225" height="260" rx="17" stroke-opacity="0.101"/>
+<rect x="37" y="47" width="1229" height="264" rx="19" stroke-opacity="0.086"/>
+<rect x="35" y="45" width="1233" height="268" rx="21" stroke-opacity="0.073"/>
+<rect x="33" y="43" width="1237" height="272" rx="23" stroke-opacity="0.060"/>
+<rect x="31" y="41" width="1241" height="276" rx="25" stroke-opacity="0.049"/>
+<rect x="29" y="39" width="1245" height="280" rx="27" stroke-opacity="0.040"/>
+<rect x="27" y="37" width="1249" height="284" rx="29" stroke-opacity="0.031"/>
+<rect x="25" y="35" width="1253" height="288" rx="31" stroke-opacity="0.024"/>
+<rect x="23" y="33" width="1257" height="292" rx="33" stroke-opacity="0.019"/>
+<rect x="21" y="31" width="1261" height="296" rx="35" stroke-opacity="0.014"/>
+<rect x="19" y="29" width="1265" height="300" rx="37" stroke-opacity="0.010"/>
+<rect x="17" y="27" width="1269" height="304" rx="39" stroke-opacity="0.008"/>
+<rect x="15" y="25" width="1273" height="308" rx="41" stroke-opacity="0.005"/>
+<rect x="13" y="23" width="1277" height="312" rx="43" stroke-opacity="0.004"/>
+<rect x="11" y="21" width="1281" height="316" rx="45" stroke-opacity="0.003"/>
+<rect x="9" y="19" width="1285" height="320" rx="47" stroke-opacity="0.002"/>
+</g>
+<rect x="44" y="44" width="1215" height="250" rx="12" fill="#0d1117"/>
+<path d="M44,78v-22a12,12 0 0 1 12,-12h1191a12,12 0 0 1 12,12v22z" fill="#161b22"/>
+<line x1="44" y1="78" x2="1259" y2="78" stroke="#21262d"/>
+<rect x="44" y="44" width="1215" height="250" rx="12" fill="none" stroke="#30363d" stroke-width="1"/>
+<circle cx="66" cy="61.0" r="6" fill="#f85149"/>
+<circle cx="86" cy="61.0" r="6" fill="#e3b341"/>
+<circle cx="106" cy="61.0" r="6" fill="#56d364"/>
+<text x="134" y="65.5" font-size="12.5" fill="#aab2bc">bloodyAD</text>
+<text x="74" y="116" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">bloodyAD --host 10.0.0.4 -d corp.example -u alice -p </tspan><tspan fill="#c9d1d9">           </tspan><tspan fill="#e6edf3" font-weight="bold"> get object &#x27;SRV01$&#x27; --attr distinguishedName,dNSHostName,ms-Mcs-AdmPwd</tspan></text>
+<filter id="blur-537.54-116" filterUnits="userSpaceOnUse" x="528.54" y="91" width="110.71" height="40"><feGaussianBlur stdDeviation="3"/></filter><text x="537.54" y="116" font-size="14" fill="#c9d1d9" filter="url(#blur-537.54-116)">h4w8b3n6dkx</text>
+<text x="74" y="160" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">distinguishedName: CN=SRV01,OU=Servers,DC=corp,DC=example</tspan></text>
+<text x="74" y="182" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">dNSHostName: srv01.corp.example</tspan></text>
+<text x="74" y="204" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">ms-Mcs-AdmPwd:            </tspan></text>
+<filter id="blur-200.42-204" filterUnits="userSpaceOnUse" x="191.42" y="179" width="110.71" height="40"><feGaussianBlur stdDeviation="3"/></filter><text x="200.42" y="204" font-size="14" fill="#c9d1d9" filter="url(#blur-200.42-204)">dkx7m2q9h4w</text>
+<text x="74" y="248" font-size="14" xml:space="preserve"><tspan fill="#56d364" font-weight="bold">❯ </tspan><tspan fill="#e6edf3" font-weight="bold">bloodyAD --host 10.0.0.4 -d corp.example -u alice -p </tspan><tspan fill="#c9d1d9">           </tspan><tspan fill="#e6edf3" font-weight="bold"> set password bob </tspan><tspan fill="#c9d1d9">           </tspan></text>
+<filter id="blur-537.54-248" filterUnits="userSpaceOnUse" x="528.54" y="223" width="110.71" height="40"><feGaussianBlur stdDeviation="3"/></filter><text x="537.54" y="248" font-size="14" fill="#c9d1d9" filter="url(#blur-537.54-248)">h4w8b3n6dkx</text>
+<filter id="blur-781.95-248" filterUnits="userSpaceOnUse" x="772.95" y="223" width="110.71" height="40"><feGaussianBlur stdDeviation="3"/></filter><text x="781.95" y="248" font-size="14" fill="#c9d1d9" filter="url(#blur-781.95-248)">2q9h4w8b3n6</text>
+<text x="74" y="270" font-size="14" xml:space="preserve"><tspan fill="#c9d1d9">[+] Password changed successfully!</tspan></text>
+</svg>

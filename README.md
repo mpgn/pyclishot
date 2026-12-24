@@ -26,7 +26,7 @@ It is made mainly for social posts: the picture that you attach to a post on X, 
 ## Why pyclishot
 
 - **Simple.** One command runs your program and makes the picture. There is no configuration file, no color scheme to tune and no terminal window to resize.
-- **Light.** One dependency, the [resvg](https://pypi.org/project/resvg-py/) renderer. No browser, no image library and no font to install: about 3,300 lines of Python, in a wheel under 2 MB.
+- **Light.** Two dependencies: the [resvg](https://pypi.org/project/resvg-py/) renderer, and [Betterleaks](https://github.com/betterleaks/betterleaks), which finds the secrets for `--blur-auto` and is not installed on Windows. No browser, no image library and no font to install: about 4,300 lines of Python, in a wheel under 2 MB.
 - **Tested.** More than 600 tests, and a screen emulation that was checked case by case against tmux: the picture shows what a terminal shows, progress bars and cursor moves included.
 - **Reviewed.** The code went through several rounds of adversarial review by Claude Fable 5.2, the Mythos-class model of Anthropic. Each finding was reproduced before it was fixed.
 
@@ -41,6 +41,8 @@ uv tool install pyclishot
 ```
 
 There is nothing else to install. `pyclishot` does not use a browser, and its fonts ship with the package: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt.
+
+One option, `--blur-auto`, uses a second package for most commands, [Betterleaks](https://github.com/betterleaks/betterleaks) (about 10 MB). `pip install pyclishot` brings it on Linux and macOS; Windows has no wheel for it, and there `--blur-auto` reads a command of NetExec or of bloodyAD alone.
 
 ## Use it
 
@@ -94,6 +96,59 @@ pyclishot -o status.png --theme terminal "git status"
        width="49%" alt="The same output after another prompt of starship: colored blocks joined by arrows, with the user, the folder, the git branch, the version of Python and the time">
 </p>
 
+The picture shows what your prompt shows, such as the name of your machine or a cloud account. `--blur TEXT` hides a text wherever the picture writes it:
+
+```bash
+pyclishot -o git-blur.png --theme bash --blur user@ubuntu --blur archidote "git log --oneline --graph -8"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/git/git-blur.png"
+       width="70%" alt="The output of git log in the terminal of Ubuntu, where two names are blurred: the one of the user and the machine in the prompt, and the one of an account in the output">
+</p>
+
+### Hide the secrets
+
+`--blur-auto` looks for keys, tokens and passwords in the commands and in what they print, and hides them the same way. You do not have to name them:
+
+```bash
+pyclishot -o env.png --blur-auto "cat .env"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/env/env.png"
+       width="70%" alt="The output of cat .env, where the password and the key are blurred, and the rest is not">
+</p>
+
+The secrets are found by the 500 rules of [Betterleaks](https://github.com/betterleaks/betterleaks), on your machine: nothing is sent anywhere. They know the tokens of many services, private keys, and a password that is written after `password=` or `password:`. **They do not find every secret.** A password after an option such as `-p`, after `pwd=`, in an address, or alone in a line, looks like any other word: give it to `--blur`, and look at the picture before you post it.
+
+```bash
+pyclishot -o login.png --blur-auto --blur 'Winter-2026' "sshpass -p 'Winter-2026' ssh admin@10.0.0.4 uptime"
+```
+
+Some tools have rules of their own, that `--blur-auto` adds when it sees their name in the command. For [NetExec](https://github.com/Pennyw0rth/NetExec), they find the password after `-p`, the passwords and the hashes that `nxc` prints, and the name of your account in the paths where it saves its results:
+
+```bash
+pyclishot -o nxc.png --blur-auto "nxc smb 10.0.0.4 -u alice -p Winter-2026 -M gpp_password -M spider_plus"
+```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/mpgn/pyclishot/main/examples/nxc/nxc.png"
+       width="100%" alt="The output of nxc with two modules, where the two passwords are blurred, in the command and in the output, and the name of the account in the path of a saved file">
+</p>
+
+For [bloodyAD](https://github.com/CravateRouge/bloodyAD), they find the password after `-p`, the new one of `set password` or `add user`, and the attributes that hold a password or a hash.
+
+`pyclishot` says which rules it used, `--blur-auto (nxc, betterleaks)` for example: the ones of a tool are not used when an alias or a script runs it. They need no other package, and work on Windows too.
+
+An IP address is no secret for `--blur-auto`. `--blur-target` hides the addresses, whatever the command, and the domain that a tool with rules of its own names:
+
+```bash
+pyclishot -o ping.png --blur-target "ping -c 3 10.0.0.4"
+```
+
+**Only the picture is blurred.** Your terminal still shows the whole output of the command while it runs, with its secrets: keep this in mind when you share your screen or keep a log.
+
 ### Several windows in one picture
 
 To show a before and an after, or the same command on two machines, give `-t` several times. Each `-t` after the first one opens a new window under the one before, with that title and the commands that follow it:
@@ -108,6 +163,53 @@ pyclishot -o windows.png \
      width="100%" alt="Two windows drawn by pyclishot in one picture, one under the other: a pytest run that fails, titled before the fix, then the run that passes, titled after the fix">
 
 `@before.ansi` is a saved output: the command before it is drawn with what the file holds, and does not run. More in the documentation: [several windows in one picture](https://www.pyclishot.wiki/the-commands/several-windows), [draw an output you saved](https://www.pyclishot.wiki/the-commands/saved-output).
+
+### In your own Python program
+
+A Python program can make the picture of itself. Give it an option such as `--screen`, and call `pyclishot.screen()` when the user asks for it:
+
+```python
+import argparse
+import pyclishot
+
+parser = argparse.ArgumentParser()
+parser.add_argument("target")
+parser.add_argument("--screen", action="store_true", help="make a picture of the output")
+args = parser.parse_args()
+if args.screen:
+    pyclishot.screen()
+
+print("scan of", args.target)
+```
+
+`python scan.py 10.0.0.4 --screen` then works as usual, and writes `scan.png` and `scan.svg` when it ends. The picture shows `python scan.py 10.0.0.4`, without `--screen`, and all that is printed after the call, by the programs that yours starts too. **Your program runs once**: a scan is not done a second time for the picture. It is drawn also when the program fails or is stopped with Ctrl-C, but not when it is ended from outside, by `kill` or `timeout`: `timeout -s INT 60 ...` stops it as Ctrl-C does.
+
+- Call it right after the options are read, before your program opens a connection or starts a thread. A program of `asyncio` calls it before `asyncio.run()`.
+- The arguments have the names of the options of the command line, and none is needed:
+
+```python
+pyclishot.screen(
+    "report.png",  # the picture, scan.png if you do not name it: it replaces the one before
+    blur=[args.password, args.target],  # texts to hide: what is None or empty is left out
+    blur_auto=True,  # look for secrets, as --blur-auto does
+    blur_target=True,  # hide the IP addresses, as --blur-target does
+    theme="dracula",
+    light=True,
+    cols=100,  # the width of the terminal: a longer line goes on at the next line
+)
+```
+
+- **Nothing is hidden unless you ask for it**: a password that is in the command or in the output can be read in the picture. Your program knows its own secrets: give them to `blur`. `blur_auto` finds others, not all of them. It uses its rules for `nxc` and `bloodyAD` when the command is one of these tools, not when your program starts them: the passwords and the hashes that they print there may stay readable.
+- `--screen report.png` works too, with `add_argument("--screen", nargs="?", const="scan.png")` and `pyclishot.screen(args.screen)`: the command is drawn without the option and without that name.
+- `command="..."` gives the command to draw, when it was typed in a way that Python does not know: with an alias, a pipe or `uv run`. `option="--shot"` tells the name of your option, when it is not `--screen`.
+- It needs Linux or macOS. On Windows the program stops at the call and says why.
+
+While your program is recorded, a few things are not as usual:
+
+- It writes in a terminal of pyclishot. In a pipe or a file, `python scan.py 10.0.0.4 --screen | tee log` for example, its errors come with its output, and each line ends as in a terminal.
+- In such a pipe the picture may have no colors, when the program chose to write none before the call. `FORCE_COLOR=1 python scan.py ...` gives them back with most tools.
+- Ctrl-Z does not suspend it, and a program that it leaves in the background is ended with it, unless it is started with `start_new_session=True`.
+- An output that is too long for a PNG, about a thousand lines, is written in the SVG alone.
 
 ## Documentation
 
@@ -151,6 +253,9 @@ The files of all the pictures of this page are in [`examples/`](https://github.c
 | `--git-branch` | Write the git branch of the current folder in the prompt, where the shell of the theme shows one: `main ❯` in the default window, `user@ubuntu:~ (main)$` in `bash`. `pyclishot` asks git for it before each command: after a command that changes the branch, the prompt has the new one. Where no branch is checked out, the prompt has the short hash of the commit. Outside a git repository, `pyclishot` says so and draws nothing. Not with `--theme terminal`: its prompt is the one of your shell, which shows a branch or not. |
 | `--git-branch-custom NAME` | The same, with `NAME` as the branch: git is not asked. For an output that was saved on another branch, or for a folder that is not a git repository. Not with `--git-branch`. |
 | `--social HANDLE` | Write `HANDLE`, your name on a social network for example, at the right end of the title bar, in the color of the title: before the buttons, in a theme that has them there. It is kept whole: a title given with `-t` widens the window when the two do not fit, and the title by default is cut shorter. In a picture of several windows, it is on the first one. |
+| `--blur TEXT` | Hide `TEXT` wherever the picture writes it: in a prompt, in a command, in what a command prints and in the title bar. For the name of your machine, a cloud account or a password. It is drawn blurred, as wide as it is, or as dots in the title bar, and neither the PNG nor the SVG holds it: the letters under the blur are others. `TEXT` is found as you write it, with its capitals and its small letters, and also where the edge of the window cuts it in two. When it is written nowhere, `pyclishot` says so. What a program cut itself, in a table or as `my-ser…`, is not found: look at the picture before you post it. Repeat the option to hide several texts. Write a text that starts with a dash as `--blur=-secret`. |
+| `--blur-auto` | Hide the keys, the tokens and the passwords that Betterleaks finds in the commands, in what they print and in the titles, as `--blur` does. A command of NetExec or of bloodyAD is read with rules of its own too: they hide the password of `-p`, NT hashes, AES keys, Kerberos hashes, the passwords that the tool prints, and the name of your account in the paths of its files. A secret is hidden wherever the picture writes it whole. A user name or an e-mail address is no secret, and stays: hide it with `--blur`. `pyclishot` says which rules it used, how many secrets they found, and of which kind. They do not find all of them: a password in a sentence, one after the `-p` of another tool, or a second copy that a program cut short. Look at the picture before you post it. Betterleaks comes with `pyclishot` on Linux and macOS; on Windows, where it has no wheel, `--blur-auto` reads a command of NetExec or of bloodyAD alone. |
+| `--blur-target` | Hide the IP addresses, in any command and in what it prints. For NetExec and bloodyAD, hide the domain that they name too, also when it is written `CORP` or `DC=corp,DC=example`. The name of a machine stays: hide it with `--blur`. The secrets stay too: add `--blur-auto` to hide them. |
 | `--no-topbar` | Draw the window with no title bar: no buttons and no title, the window starts with the first command. The picture is that much lower. Not with `-t` or `--social`, which write in the title bar. |
 | `--no-background` | Draw the window alone, with no gradient and no glow around it. The picture is as small as the window, and the PNG is transparent around its round corners, and between two windows: a site that does not keep the transparency fills them with a color of its own. |
 
