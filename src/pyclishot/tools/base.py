@@ -26,6 +26,12 @@ IN_SENTENCE = (
     r"[^\n]*?(?<![^\W_])(?i:passwords?|passwd|pass|pwd|mdp|mot de passe)(?![^\W_])(?:[^\n]*?[\s:=(])"
     r"(?!\d{1,4}(?:[-/:.]\d{1,4}){1,2}[,;.)]?(?!\S))((?=\S*[\d!@#$%&*+=?])\S{4,})"
 )
+# The attributes of the directory that hold a password or a hash: what each tool writes after the name of one is hidden
+ATTRIBUTE = (
+    r"(?:unicodePwd|userPassword|unixUserPassword|sambaNTPassword|sambaLMPassword|supplementalCredentials|ms-Mcs-AdmPwd"
+    r"|msLAPS-Encrypted(?:DSRM)?Password(?:History)?|msDS-ManagedPassword)"
+)
+LAPS = r'"p\\?": ?\\?"([^\n]+)"\}'  # the value of msLAPS-Password: {"n":"Administrator","t":"1dc...","p":"the password"}
 IN_DIRECTORY = re.compile(r"\bDC=([\w-]+(?:,DC=[\w-]+)+)", re.IGNORECASE)  # a domain, as LDAP writes it
 ADDRESSES = (
     re.compile(r"(?<![A-Za-z\d.])\d{1,3}(?:\.\d{1,3}){3}(?![A-Za-z\d]|\.\d)"),  # DC01_192.0.2.10_2026-12-23 is the name of a file of nxc

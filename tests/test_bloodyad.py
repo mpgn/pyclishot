@@ -32,6 +32,11 @@ ASK = "bloodyAD --host dc01.corp.example -d corp.example -u alice"
         f"{ASK} -k add user carol -H dc01 {{Spring-27}}",
         "bloodyad.py -H 192.0.2.10 -k add groupMember admins bob",  # -H is the machine, and no hash
         f"{ASK} -k set object bob description -v password",
+        f"{ASK} -k set object bob servicePrincipalName -v HOST/srv01 -v HOST/srv02",
+        f"{ASK} -k set object bob userPassword -v {{Spring-27}}",
+        f"{ASK} -k set object -v '{{two words}}' bob 'unicodepwd' --raw",
+        f"{ASK} -v DEBUG -k set object bob userPassword -v{{one}} -v {{two}}",  # the first -v is the one of bloodyAD
+        f"{ASK} -k set object bob ms-Mcs-AdmPwdExpirationTime -v 0",
         f"{ASK} -k set password bob",
         f"{ASK} -k set Password bob {{Spring-27}}",
         f"{ASK} -k set password bob -- {{Spring-27}}",

@@ -131,12 +131,22 @@ def test_what_an_option_of_nxc_takes_is_hidden_and_the_other_words_stay(command)
         "[bob][GOOGLE CHROME] https://intranet.example/login - bob:{Winter-26}",
         "[bob] https://intranet.example bob:{Winter-26}",
         "[WPA2-PSK] my network - Passphrase: {Winter-26}",
+        # an attribute, in the answer to --query
+        "ms-Mcs-AdmPwd        {Winter-26}",
+        "ms-MCS-AdmPwd        {two words}",
+        "userPassword         {b'Winter-26'}",
+        "msLAPS-EncryptedPassword {b'\\x01\\x02'}",  # a name that is longer than its column
         # what is no secret
         "[*] Windows 10 / Server 2019 Build 17763 x64 (name:DC01) (domain:corp.example) (signing:True) (SMBv1:False)",
         "[+] Found credentials in \\\\DC01\\SYSVOL\\groups.xml",
         "[+] https://dc01.corp.example/certsrv",
         "[+] Dumped 6 SAM hashes to the database",
         "Minimum password length: 7",
+        "[+] Response for object: CN=SRV01,OU=Servers,DC=corp,DC=example",
+        "sAMAccountName       SRV01$",
+        "ms-Mcs-AdmPwdExpirationTime 134109554721234567",
+        "msDS-ManagedPasswordInterval 30",
+        "msLAPS-PasswordExpirationTime 134109554721234567",
         "Password Complexity Flags: 000001",
         "Password Last Set: 2026-11-05 10:00:00",
         "Account: gmsa$ NTLM: {" + NT + "}     PrincipalsAllowedToReadPassword: alice",
@@ -151,6 +161,11 @@ def test_what_an_option_of_nxc_takes_is_hidden_and_the_other_words_stay(command)
 def test_a_secret_that_a_line_of_nxc_tells_is_hidden_and_the_rest_of_the_line_stays(line):
     expected = braced(line)
     assert shown(START + re.sub(r"[{}]", "", line)) == START + expected
+
+
+def test_the_password_of_laps_is_hidden_and_the_account_beside_it_stays():
+    line = f'{START}msLAPS-Password      {{"n":"Administrator","t":"1dc5a7e2b9c0d14","p":"Winter-26"}}'
+    assert shown(line) == line.replace("Winter-26", "#########")
 
 
 def test_the_modules_that_write_a_password_their_own_way_have_their_own_rule():
