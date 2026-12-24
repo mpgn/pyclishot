@@ -166,8 +166,9 @@ def is_worker() -> bool:
     """Whether this process was started by the module multiprocessing for a program, and not by a user.
 
     Such a process may run the file of the program again, with the options that the user typed: it is not to make a picture of its own.
+    It is known by the lines that it was started with. Since Python 3.13.13 and 3.14.4, those of a "forkserver" begin with another import.
     """
-    return any(re.match(r"from multiprocessing\.\w+ import ", word) for word in sys.orig_argv)
+    return any(re.match(r"(import sys; )?from multiprocessing\.\w+ import ", word) for word in sys.orig_argv)
 
 
 def in_a_loop() -> bool:
@@ -228,6 +229,8 @@ def typed(option: str, out: str | os.PathLike[str] | None = None) -> str:
     Python knows its own words: `python3 ./toto.py`, also when only `./toto.py` was typed. A script that can be run by its name is told so.
     """
     python, *words = sys.orig_argv
+    if "/Python.app/Contents/MacOS/" in python:  # on macOS, the python that is typed may start this one: Python keeps the name of the first
+        python = sys.executable
     script = sys.argv[0] if sys.argv else ""
     at = words.index(script) if script in words else -1
     before, given = [os.path.basename(python), *words[: at + 1]], without(words[at + 1 :], option, out)

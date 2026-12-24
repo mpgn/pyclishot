@@ -198,8 +198,8 @@ def test_the_command_is_the_one_that_was_typed_without_the_option(monkeypatch, t
         (tmp_path / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"/usr/bin:{tmp_path}/bin")
 
-    def command(script, *words, option="--screen", out=None):
-        monkeypatch.setattr(sys, "orig_argv", ["/usr/bin/python3", *words])
+    def command(script, *words, option="--screen", out=None, python="/usr/bin/python3"):
+        monkeypatch.setattr(sys, "orig_argv", [python, *words])
         monkeypatch.setattr(sys, "argv", [script])
         return library.typed(option, out), library.program_name()
 
@@ -211,6 +211,10 @@ def test_the_command_is_the_one_that_was_typed_without_the_option(monkeypatch, t
     assert command(f"{tmp_path}/bin/tool", f"{tmp_path}/bin/tool", "a", "--screen") == ("tool a", "tool")
     assert command("/x/scan/__main__.py", "-m", "scan", "--screen", "a") == ("python3 -m scan a", "scan")
     assert command("-c", "-c", "x()", "--screen") == (shlex.join(["python3", "-c", "x()"]), "screen")
+    # on macOS, the python of python.org and of Homebrew starts another program, which is an application
+    app = "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+    monkeypatch.setattr(sys, "executable", "/usr/local/bin/python3.13")
+    assert command("toto.py", "toto.py", "a", "--screen", python=app) == ("python3.13 toto.py a", "toto")
     # an option that takes the name of the picture: the word after it is that name, and not a target
     assert command("toto.py", "toto.py", "a", "--screen", "./b.png", out="b.png") == ("python3 toto.py a", "toto")
     assert command("toto.py", "toto.py", "--screen=b.png", "a", "b.png", out="b.png") == ("python3 toto.py a b.png", "toto")
@@ -392,3 +396,14 @@ def test_the_workers_of_a_program_make_no_picture_of_their_own(tmp_path, toto, m
     done = play(tmp_path, [*toto(lines), "x", "--screen"])
     assert (done.returncode, done.stdout.count("toto.png")) == (0, 1), done.stderr
     assert rows(tmp_path / "toto.svg")[2:] == ["[1, 2]"]
+
+
+@needs_terminal
+@pytest.mark.parametrize(
+    ("start", "pictures"), [("", 1), ("from multiprocessing.forkserver import main; ", 0), ("import sys; from multiprocessing.forkserver import main; ", 0)]
+)
+def test_a_worker_is_known_by_the_line_that_each_release_of_python_starts_it_with(tmp_path, start, pictures):
+    # the second line is the one of Python 3.12 for example, the third one came with 3.13.13 and 3.14.4: this Python writes only one of them
+    (tmp_path / "toto.py").write_text("import pyclishot\npyclishot.screen('toto.svg')\nprint('hi')\n", encoding="utf-8")
+    done = play(tmp_path, [sys.executable, "-c", f"{start}import runpy; runpy.run_path('toto.py')", "--screen"])
+    assert (done.returncode, len(list(tmp_path.glob("*.svg")))) == (0, pictures), done.stderr
