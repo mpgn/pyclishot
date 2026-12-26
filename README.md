@@ -40,6 +40,8 @@ pipx install pyclishot
 uv tool install pyclishot
 ```
 
+This installs the command under two names, `pyclishot` and the shorter `pshot`: `pshot -o git.png "git log"` does the same as `pyclishot -o git.png "git log"`. With `uvx`, which runs a package without installing it, write the full name: `uvx pyclishot`.
+
 There is nothing else to install. `pyclishot` does not use a browser, and its fonts ship with the package: DejaVu Sans Mono for the text, Symbols Nerd Font for the icons of a prompt.
 
 One option, `--blur-auto`, uses a second package for most commands, [Betterleaks](https://github.com/betterleaks/betterleaks) (about 10 MB). `pip install pyclishot` brings it on Linux and macOS; Windows has no wheel for it, and there `--blur-auto` reads a command of NetExec or of bloodyAD alone.

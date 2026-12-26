@@ -39,6 +39,7 @@ Issues = "https://github.com/mpgn/pyclishot/issues"
 
 [project.scripts]
 pyclishot = "pyclishot.cli:main"
+pshot = "pyclishot.cli:main"  # the same command, shorter to type
 
 [build-system]
 requires = ["hatchling>=1.27"]  # the first release that writes the license expression and the license files
