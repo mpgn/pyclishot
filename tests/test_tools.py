@@ -6,7 +6,10 @@ import pytest
 from test_blur import draw, rows
 
 from pyclishot import leaks
+from pyclishot.blur import Blur
 from pyclishot.cli import main
+from pyclishot.svg import HIDDEN
+from pyclishot.terminal import windows
 from pyclishot.tools import Rules, known
 
 pytestmark = pytest.mark.usefixtures("no_betterleaks")
@@ -106,6 +109,33 @@ def test_the_target_is_hidden_for_any_command_and_the_secrets_stay(tmp_path, cap
     assert rows(svg) == ["to •••••••••", "❯ ping -p ff #########", "PING ######### from 127.0.0.1, not 0.0.0.0"]
     assert "192.0.2.7" not in svg.read_text(encoding="utf-8")
     assert capsys.readouterr().err == f"pyclishot: --blur-target found 1 x address: {LOOK}\n"
+
+
+@pytest.mark.parametrize("address", ["192.0.2.7", "fe80::1ff:fe23"])
+@pytest.mark.parametrize("window", [[], ["--light"]])
+def test_an_address_at_the_edge_of_the_window_is_hidden_whatever_the_next_line_starts_with(tmp_path, window, address):
+    signs = "#" * len(address)
+    for size in range(17, 23):  # the line before the address, around the 20 columns of the window
+        after = rows(draw(tmp_path, f"{'a' * size}\n{address} up\n", *window, "--cols", "20", "--blur-target", "-t", "x", "show"))[2:]
+        assert after[-1] == f"{signs} up" and "".join(after) == f"{'a' * size}{signs} up", size
+        before = rows(draw(tmp_path, f"{'a' * (size - len(address))} {address}\nhost up\n", *window, "--cols", "20", "--blur-target", "-t", "x", "show"))[2:]
+        assert "".join(before).replace(" ", "") == f"{'a' * (size - len(address))}{signs}hostup", size
+    # and one that goes on at the next line
+    assert rows(draw(tmp_path, f"{'a' * 14} {address} up\n", *window, "--cols", "20", "--blur-target", "-t", "x", "show"))[2:] == [
+        f"{'a' * 14} #####",
+        f"{signs[5:]} up",
+    ]
+
+
+@pytest.mark.parametrize("blank", [" ", "  "])
+def test_a_command_that_the_window_cuts_anywhere_hides_its_target_and_its_password(blank):
+    command = "nxc ldap 192.0.2.7 -d corp.example -u bob -p zq --shares".replace(" ", blank)
+    expected = f"❯nxcldap{'#' * 9}-d{'#' * 12}-ubob-p##"
+    blur = Blur(places=Rules([(command, "ok")], target=True).places)
+    for cols in range(20, 90):
+        (lines,) = windows([[(command, "ok")]], cols=cols, blur=blur)
+        shown = "".join(text for line in lines[:-1] for text, _, _ in line).replace(HIDDEN, "#").replace(" ", "")
+        assert shown.startswith(expected), cols  # --shares is hidden too where the password before it ends at the edge
 
 
 def test_an_address_that_the_title_alone_holds_is_hidden_and_counted(tmp_path, capsys):

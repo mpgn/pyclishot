@@ -59,6 +59,9 @@ class Blur:
         A text that the terminal cut at its width is found on its two lines. Between two words, the blanks and the ends of line may be
         others: a program that cuts its lines at a blank wrote the same text. A copy may start inside the one before it: "la la" is
         written twice in "la la la". `command` is the one that the text shows, or that printed it.
+
+        `places` reads such a line in three ways: a line that fills the terminal may go on in the middle of a word, or after a blank, or be
+        whole. An address at its end is no more one when the word that starts the next line is read with it.
         """
         marks = [False] * len(text)
         where = [at for at, char in enumerate(text) if char not in UNSHOWN]  # where each character of `read` is in the text
@@ -80,9 +83,12 @@ class Blur:
                     marks[first:last] = [True] * (last - first)
                     self.unseen.discard(number)
                 start = read.find(head, start + 1)
-        for start, end in self.places(command, read) if self.places else ():
-            first, last = where[start], where[end - 1] + 1
-            marks[first:last] = [True] * (last - first)
+        joints = ("", " ", "\n") if FULL in text else ("",)
+        for joint in joints if self.places else ():
+            where = [at for at, char in enumerate(text) if char not in UNSHOWN or (joint and char == FULL)]
+            for start, end in self.places(command, "".join(joint if text[at] == FULL else text[at] for at in where)):
+                first, last = where[start], where[end - 1] + 1
+                marks[first:last] = [True] * (last - first)
         for at in range(1, len(text)):
             marks[at] = marks[at] or (marks[at - 1] and not width(text[at]))
         return marks

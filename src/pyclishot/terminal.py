@@ -835,7 +835,8 @@ def windows(
             lines, cut = shell_rows(shell, command, highlights, width, theme.style)
         else:
             lines, cut = prompt_rows(command, highlights, width, theme.style, when or now, branch)
-        return blur.lines(lines, cols, command), cut
+        # each line of a command written on one line goes on at the next, one that ends before the edge too: it was cut in its blanks
+        return blur.lines(lines, cols if "\n" in command else 0, command), cut
 
     def output(command: str, raw: str) -> list[Line]:
         """The lines of what a command printed that are drawn. A text is hidden before lines are left out: the cut may be in the middle of it."""
