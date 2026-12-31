@@ -1,6 +1,6 @@
 """What the installed distribution must carry: its version, its license files and its fonts."""
 
-from importlib.metadata import metadata, version
+from importlib.metadata import distribution, metadata, version
 from importlib.resources import files
 
 import pyclishot
@@ -8,6 +8,11 @@ import pyclishot
 
 def test_version_matches_the_metadata():
     assert pyclishot.__version__ == version("pyclishot")
+
+
+def test_pshot_is_the_same_command_as_pyclishot():
+    commands = {entry.name: entry.value for entry in distribution("pyclishot").entry_points if entry.group == "console_scripts"}
+    assert commands == {"pyclishot": "pyclishot.cli:main", "pshot": "pyclishot.cli:main"}
 
 
 def test_license_files_are_declared():

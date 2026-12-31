@@ -377,6 +377,37 @@ def test_ending_pyclishot_ends_the_command_and_gives_the_keyboard_back(tmp_path)
     assert not (tmp_path / "shot.svg").exists()
 
 
+# A program that prints nothing, as a scan of machines that do not answer: it says in a file that it still works
+SCAN = "import time\nfor _ in range(300):\n    print('.', file=open('ticks', 'a'), flush=True)\n    time.sleep(0.1)\n"
+
+
+def left_working(folder, argv, by, before="") -> tuple[int, bool]:
+    """Start `argv`, which runs SCAN with nobody at the keyboard, and send it the signal `by`: return its status, and whether the scan goes on."""
+    ticks = folder / "ticks"
+    # its output goes to a file: a pipe would be held open by what goes on
+    with open(folder / "said", "wb") as said:
+        process = subprocess.Popen(["sh", "-c", f'{before}exec "$@"', "sh", *argv], cwd=folder, stdin=subprocess.DEVNULL, stdout=said, stderr=said)
+    deadline = time.monotonic() + 30
+    while not (ticks.exists() and ticks.stat().st_size > 4) and time.monotonic() < deadline and process.poll() is None:
+        time.sleep(0.05)
+    assert process.poll() is None, (folder / "said").read_text()
+    process.send_signal(by)
+    status = process.wait(timeout=30)
+    time.sleep(0.5)  # what is told to end does so in its own time
+    done = ticks.stat().st_size
+    time.sleep(0.5)
+    return status, ticks.stat().st_size > done
+
+
+@needs_terminal
+@pytest.mark.parametrize("before", ["", "trap '' HUP; "], ids=["", "nohup"])  # nohup makes a program, and those it starts, deaf to a hang-up
+@pytest.mark.parametrize(("by", "status"), [("SIGTERM", 128 + 15), ("SIGKILL", -9)])
+def test_a_command_does_not_go_on_unseen_when_pyclishot_is_stopped_or_killed(tmp_path, by, status, before):
+    (tmp_path / "scan.py").write_text(SCAN, encoding="utf-8")
+    argv = [*PYCLISHOT, "-o", "shot.svg", f"{PYTHON} scan.py"]
+    assert left_working(tmp_path, argv, getattr(signal, by), before) == (status, False)
+
+
 def runs(pid: int) -> bool:
     """Whether a process still runs. One that ended is still there until its parent asks how: in a container, sometimes never."""
     state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False).stdout.strip()

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pyclishot import colors, run
+from pyclishot import colors, leaks, run
 
 
 @pytest.fixture(autouse=True)
@@ -21,6 +21,16 @@ def no_terminal_is_asked(monkeypatch, tmp_path):
     monkeypatch.setattr(colors, "TERMINAL", str(tmp_path / "no-terminal"))
     yield
     run.typed_ahead.clear()  # what a test typed to the terminal that it made is not for a command of another test
+
+
+@pytest.fixture
+def no_betterleaks(monkeypatch):
+    """The rules of the tools alone, as on Windows. Betterleaks keeps threads once it is loaded: test_leaks.py runs it in a process of its own."""
+
+    def missing():
+        raise leaks.Refused("Betterleaks is missing")
+
+    monkeypatch.setattr(leaks, "package", missing)
 
 
 class Terminal:
